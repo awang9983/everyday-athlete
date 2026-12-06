@@ -37,6 +37,8 @@ python3 -m http.server 8000
 node --test tests/*.test.cjs
 ```
 
+Fonts are self-hosted in `fonts/` (Besley Bold for headings, Atkinson Hyperlegible Next variable for text, about 110 KB together) under the SIL Open Font License; the licence texts sit beside them. They are cached for offline use like the rest of the app shell.
+
 Tests use synthetic data only. `data.js` validates and migrates the existing v1 format. `app.js` holds the plan and the interface: views are rendered as strings, and every control is wired through `data-act` / `data-in` / `data-change` attributes handled by one delegated listener, so the page's Content Security Policy allows no inline scripts. `style.css` keeps all colours and type in custom properties at the top. `pwa.js` manages installation and updates. `sw.js` caches only the static app shell in a scope-specific cache; it does not cache journals or backups.
 
 When changing any cached file, bump `VERSION` in `sw.js`. New versions wait until **Update app** is selected, after a successful journal save. Cache cleanup is limited to this app's scope.

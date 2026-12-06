@@ -1,8 +1,8 @@
 'use strict';
-const VERSION='v3-0';
+const VERSION='v3-1';
 const PREFIX='everyday-athlete:'+self.registration.scope+':';
 const CACHE=PREFIX+VERSION;
-const ASSETS=['./','./index.html','./style.css','./data.js','./app.js','./pwa.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
+const ASSETS=['./','./index.html','./style.css','./data.js','./app.js','./pwa.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png','./fonts/Besley-Bold.woff2','./fonts/AtkinsonHyperlegibleNext-wght.woff2'];
 const urls=ASSETS.map(path=>new URL(path,self.registration.scope).href);
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(urls)));

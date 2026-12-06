@@ -2,6 +2,22 @@
    Ink for what is printed, ballpoint for what you can press, highlighter for today.
    No cards, no shadows: structure comes from rules and spacing. */
 
+/* Self-hosted under the SIL Open Font License; see fonts/*-OFL.txt. */
+@font-face {
+  font-family: "Besley";
+  src: url("./fonts/Besley-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./fonts/AtkinsonHyperlegibleNext-wght.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
   --paper: #f1f3ee;
