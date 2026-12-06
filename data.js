@@ -1,0 +1,103 @@
+'use strict';
+
+// One validated format for existing v1 journals, local saves and portable backups.
+globalThis.AthleteData = (() => {
+  const MAX_BYTES = 4 * 1024 * 1024;
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const fail = () => { throw new Error('This file is not a supported Everyday Athlete backup.'); };
+  const object = o => {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) fail();
+    if (Object.keys(o).some(k => ['__proto__', 'prototype', 'constructor'].includes(k))) fail();
+    return o;
+  };
+  const text = (v, max = 20000) => {
+    if (typeof v !== 'string' || v.length > max) fail();
+    return v;
+  };
+  const value = (v, max = 1000) => {
+    if (typeof v === 'number' && Number.isFinite(v)) v = String(v);
+    return text(v, max);
+  };
+  const integer = (v, min, max) => {
+    if (!Number.isInteger(v) || v < min || v > max) fail();
+    return v;
+  };
+  const bool = v => { if (typeof v !== 'boolean') fail(); return v; };
+  const choice = (v, options) => { if (!options.includes(v)) fail(); return v; };
+  const date = s => {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) fail();
+    const d = new Date(s + 'T12:00:00Z');
+    if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== s || s < '1900-01-01' || s > '2199-12-31') fail();
+    return s;
+  };
+  const lengths = [[6,1],[8,3],[6,1],[5],[6,1],[1,5],[],[6,5],[1,3],[6,8],[5],[6,1],[1,5],[]];
+  const entryKey = k => {
+    if (!/^\d{1,2}:[23]:[0-7]$/.test(k)) fail();
+    const [p,b,i] = k.split(':').map(Number);
+    if (!lengths[p] || !lengths[p][b-2] || i >= lengths[p][b-2]) fail();
+    return k;
+  };
+  const empty = start => ({start: date(start), days: {}, swaps: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb'});
+  function normalize(raw) {
+    object(raw);
+    const out = empty(raw.start);
+    out.unit = choice(raw.unit ?? 'lb', ['lb','kg']);
+    out.impact = bool(raw.impact ?? false);
+    out.runLevel = integer(raw.runLevel ?? 0, 0, 6);
+    for (const [d, l] of Object.entries(object(raw.days))) {
+      date(d); object(l);
+      const day = {entries: {}, notes: '', sport: '', sportMin: '', sportEffort: '', shin: '', knee: '', next: '', skipped: {}, rounds: {}};
+      for (const k of ['notes','sportMin']) if (own(l,k)) day[k] = value(l[k], k === 'notes' ? 20000 : 100);
+      const choices = {
+        sport: ['', 'Tennis','Pickleball','Both','Other'], sportEffort: ['', 'Easy','Moderate','Hard'],
+        shin: ['', 'None','Mild / stable','Increasing','Pain'], knee: ['', 'None','Mild / stable','Increasing','Pain'],
+        next: ['', 'Normal','Sore but improving','Symptoms persist / worsen']
+      };
+      for (const [k, values] of Object.entries(choices)) if (own(l,k)) day[k] = choice(l[k], values);
+      for (const [k, e] of Object.entries(object(l.entries ?? {}))) {
+        entryKey(k); object(e);
+        const entry = {};
+        if (own(e,'done')) entry.done = bool(e.done);
+        for (const field of ['load','actual','effort','note']) if (own(e,field)) entry[field] = value(e[field], field === 'note' ? 20000 : 1000);
+        entry.unit = choice(e.unit ?? out.unit, ['lb','kg']);
+        day.entries[k] = entry;
+      }
+      for (const [k,v] of Object.entries(object(l.skipped ?? {}))) { if (!['2','3'].includes(k)) fail(); day.skipped[k] = bool(v); }
+      for (const [k,v] of Object.entries(object(l.rounds ?? {}))) { if (!['2','3'].includes(k)) fail(); day.rounds[k] = integer(Number(v),1,4); }
+      out.days[d] = day;
+    }
+    for (const [d, i] of Object.entries(object(raw.swaps))) out.swaps[date(d)] = integer(i,0,13);
+    for (const [k, v] of Object.entries(object(raw.targets))) out.targets[entryKey(k)] = text(v,1000);
+    if (!Array.isArray(raw.bench) || raw.bench.length > 10000) fail();
+    out.bench = raw.bench.map(b => {
+      object(b);
+      if (!Array.isArray(b.values) || b.values.length !== 9) fail();
+      return {date: date(b.date), values: b.values.map(v => value(v,100))};
+    });
+    return out;
+  }
+  function parseBackup(raw) {
+    if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error('Choose a backup smaller than 4 MB.');
+    const obj = object(JSON.parse(raw));
+    if (obj.version !== 1 || (obj.app && obj.app !== 'everyday-athlete')) fail();
+    return normalize(obj.data);
+  }
+  function backup(data) {
+    const content = JSON.stringify({app:'everyday-athlete',version:1,exportedAt:new Date().toISOString(),data:normalize(data)},null,2);
+    if (new TextEncoder().encode(content).length > MAX_BYTES) throw new Error('This backup exceeds the 4 MB import limit.');
+    return content;
+  }
+  function loadInUnit(entry, unit) {
+    if (entry.load == null || entry.load === '') return '';
+    if (!entry.unit || entry.unit === unit) return entry.load;
+    const n = Number(entry.load);
+    if (!Number.isFinite(n)) return entry.load;
+    return String(Math.round((unit === 'kg' ? n / 2.2046226218 : n * 2.2046226218) * 100) / 100);
+  }
+  function hasLog(l) {
+    return !!l && (!!l.notes || !!l.sport || !!l.sportMin || !!l.sportEffort || !!l.shin || !!l.knee || !!l.next ||
+      Object.keys(l.entries ?? {}).length > 0 || Object.values(l.skipped ?? {}).some(Boolean) || Object.keys(l.rounds ?? {}).length > 0);
+  }
+  return {MAX_BYTES,empty,normalize,parseBackup,backup,loadInUnit,hasLog,date};
+})();
+if (typeof module !== 'undefined') module.exports = globalThis.AthleteData;

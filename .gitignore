@@ -1,0 +1,12 @@
+# Never publish journals, backup files, or local test profiles.
+athlete-backup-*.json
+athlete-recovery-*.json
+*backup*.json
+*recovery*.json
+*.log
+.env*
+.DS_Store
+node_modules/
+test-results/
+playwright-report/
+.local/

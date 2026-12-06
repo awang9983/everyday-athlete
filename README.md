@@ -1,0 +1,44 @@
+# Everyday Athlete
+
+A small, installable training journal with a repeating 14-day plan, daily checklists, exercise targets and notes, optional sessions, session swaps, sport logging, benchmarks and history. Adapted from the original standalone `athletic-tracker.html`.
+
+No build step, runtime dependencies, account, analytics, database or paid services. GitHub Pages serves only static application files. Workout data stays in browser local storage (`everyday-athlete-v1`).
+
+## Use on your phone
+
+Open the published HTTPS website. On iPhone/iPad, use Safari → Share → Add to Home Screen; enable Open as Web App if offered. On Android, use Install app in Chrome's menu or the install button in Settings when available.
+
+Open the installed app online once. Settings must say **Ready offline** before relying on offline access. Logging, notes, the plan, history and backups work offline afterward.
+
+## Keep your journal safe
+
+- Settings → Export backup downloads a JSON file. Store it somewhere private, outside this repository.
+- Settings → Import backup accepts original v1 backups and new backups. It validates the file and asks before replacing your current journal; it does not merge histories.
+- Each browser, installed app, device and site origin can have separate storage. Export/import to move data. Data from the original downloaded HTML does not automatically move to the hosted app.
+- Removing an app or clearing browser storage may remove the journal. The storage protection button is a best-effort request, not a backup.
+- Failed saves are visibly flagged. Export before closing if a save fails. An unreadable existing journal is kept untouched, with a recovery download option.
+- Simultaneous edits from another tab trigger a conflict warning instead of silently overwriting that tab's data. Export the unsaved tab's work, then reload.
+- Changing weight units converts the display and preserves the original recorded value. Custom text targets are not converted.
+- Browser storage and exported backups are not encrypted by this application. There is no automatic device sync.
+
+## Development and checks
+
+```sh
+python3 -m http.server 8000
+# Open http://localhost:8000/ (not the file preview).
+node --test tests/*.test.cjs
+```
+
+Tests use synthetic data only. `data.js` validates and migrates the existing v1 format. `app.js` retains the plan and tracker interface. `pwa.js` manages installation and updates. `sw.js` caches only the static app shell in a scope-specific cache; it does not cache journals or backups.
+
+When changing any cached file, bump `VERSION` in `sw.js`. New versions wait until **Update app** is selected, after a successful journal save. Cache cleanup is limited to this app's scope.
+
+## Free GitHub Pages deployment
+
+Use a public repository for GitHub Free. Publish `main`, root folder `/`, through repository Settings → Pages → Deploy from a branch. The included `.nojekyll` keeps this a plain static site. All URLs are relative, including the manifest and worker scope, so a repository subpath is supported.
+
+Publish only the listed app files, icons, README and synthetic tests. Never commit exported journals, recovery copies, personal health notes, credentials or the original conversation. Backup patterns are excluded in `.gitignore`; still review staged files before pushing.
+
+GitHub documentation: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
+
+PWA installation documentation: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable
