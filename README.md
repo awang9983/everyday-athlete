@@ -2,6 +2,14 @@
 
 A small, installable training journal with a repeating 14-day plan, daily checklists, exercise targets and notes, optional sessions, session swaps, sport logging, benchmarks and history. Adapted from the original standalone `athletic-tracker.html`.
 
+## How it works day to day
+
+- **Today.** Tick an exercise when it is done; tap its name to log weight, reps and effort. Your last result for that exercise sits under its name and can be reused with one tap. Optional blocks never hold up the day's ring, and a skipped block can be restored.
+- **Week strip.** A tick means the main work is done, a ring shows how far along it is, a dashed ring is a day that passed unlogged. Swipe the strip or use the arrows to change week.
+- **Plan.** Tap a day to open it. Tap the swap arrows on a day, then another day, to trade them; swaps can be undone, and days with logs stay put.
+- **Progress.** Days trained this week, a four-week grid, a trend line per lift, benchmarks against your goals, and history.
+- Light and dark themes follow the device setting.
+
 No build step, runtime dependencies, account, analytics, database or paid services. GitHub Pages serves only static application files. Workout data stays in browser local storage (`everyday-athlete-v1`).
 
 ## Use on your phone
@@ -29,7 +37,7 @@ python3 -m http.server 8000
 node --test tests/*.test.cjs
 ```
 
-Tests use synthetic data only. `data.js` validates and migrates the existing v1 format. `app.js` retains the plan and tracker interface. `pwa.js` manages installation and updates. `sw.js` caches only the static app shell in a scope-specific cache; it does not cache journals or backups.
+Tests use synthetic data only. `data.js` validates and migrates the existing v1 format. `app.js` holds the plan and the interface: views are rendered as strings, and every control is wired through `data-act` / `data-in` / `data-change` attributes handled by one delegated listener, so the page's Content Security Policy allows no inline scripts. `style.css` keeps all colours and type in custom properties at the top. `pwa.js` manages installation and updates. `sw.js` caches only the static app shell in a scope-specific cache; it does not cache journals or backups.
 
 When changing any cached file, bump `VERSION` in `sw.js`. New versions wait until **Update app** is selected, after a successful journal save. Cache cleanup is limited to this app's scope.
 

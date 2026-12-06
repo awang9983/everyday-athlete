@@ -96,7 +96,7 @@ globalThis.AthleteData = (() => {
   }
   function hasLog(l) {
     return !!l && (!!l.notes || !!l.sport || !!l.sportMin || !!l.sportEffort || !!l.shin || !!l.knee || !!l.next ||
-      Object.keys(l.entries ?? {}).length > 0 || Object.values(l.skipped ?? {}).some(Boolean) || Object.keys(l.rounds ?? {}).length > 0);
+      Object.values(l.entries ?? {}).some(e => e.done || e.load || e.actual || e.effort || e.note) || Object.values(l.skipped ?? {}).some(Boolean) || Object.keys(l.rounds ?? {}).length > 0);
   }
   return {MAX_BYTES,empty,normalize,parseBackup,backup,loadInUnit,hasLog,date};
 })();
