@@ -4,7 +4,7 @@ A small, installable training journal with a repeating 14-day plan, daily checkl
 
 ## How it works day to day
 
-- **Today.** Tick an exercise when it is done; tap its name to log weight, reps and effort. Your last result for that exercise sits under its name and can be reused with one tap. Optional blocks never hold up the day's ring, and a skipped block can be restored.
+- **Today.** Tick an exercise when it is done; tap its name to log weight, reps and effort. Your last result for that exercise sits under its name and can be reused with one tap. Weighted lifts are logged set by set: pick how many sets and reps, and each set has its own weight. From the second session on, each set shows a suggested weight (see Progress → How to progress for the rule) that you can fill in with one tap or type over. Optional blocks never hold up the day's ring, and a skipped block can be restored.
 - **Week strip.** A tick means the main work is done, a ring shows how far along it is, a dashed ring is a day that passed unlogged. Swipe the strip or use the arrows to change week.
 - **Plan.** Tap a day to open it. Tap the swap arrows on a day, then another day, to trade them; swaps can be undone, and days with logs stay put.
 - **Progress.** Days trained this week, a four-week grid, a trend line per lift, benchmarks against your goals, and history.

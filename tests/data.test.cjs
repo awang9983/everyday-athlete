@@ -12,7 +12,7 @@ function harness(initial,failWrites=false){
   const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:'',textContent:'',className:'',value:'',hidden:false,querySelectorAll:()=>[]});return nodes.get(id);};
   const alerts=[];
   const ctx=vm.createContext({console,TextEncoder,Date,URL,Blob,setTimeout:()=>0,clearTimeout:()=>{},window:{addEventListener:()=>{},scrollTo:()=>{}},document:{querySelector:node},localStorage:{getItem:()=>stored,setItem:(k,v)=>{if(failWrites)throw Object.assign(new Error('full'),{name:'QuotaExceededError'});stored=v;}},alert:m=>alerts.push(m),confirm:()=>true});
-  for(const file of ['data.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
+  for(const file of ['data.js','suggest.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
   return {ctx,run:code=>vm.runInContext(code,ctx),stored:()=>stored,change:v=>stored=v,nodes,alerts};
 }
 test('original v1 backups preserve notes, targets, dates, sport and benchmark entries',()=>{

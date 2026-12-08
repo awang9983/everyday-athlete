@@ -108,9 +108,45 @@ function getEntry(b,i){return peek().entries[key(b,i)]??{}}
 function setEntry(b,i,k,v){
   const l=dayLog(),id=key(b,i),e=l.entries[id]??(l.entries[id]={});
   e[k]=v;if(k==='load')e.unit=S.unit;
-  if(!e.done&&!e.load&&!e.actual&&!e.effort&&!e.note)delete l.entries[id];
+  if(blankEntry(e))delete l.entries[id];
   tidy();save();
 }
+const blankEntry=e=>!e.done&&!e.load&&!e.actual&&!e.effort&&!e.note&&!e.reps&&!e.sets?.length;
+/* ---------- Sets: one weight per set, and suggestions for each ---------- */
+// How many sets and reps are planned for this exercise today: what you set here, else what you did
+// last time, else the target ("3 × 6–8" → 3 × 6). Circuits default to the day's rounds.
+function setPlan(b,i){
+  const blk=session(selected)[b],ex=blk.items[i],k=key(b,i),a=getEntry(b,i),prev=lastRecord(ex,k);
+  const t=AthleteSuggest.parseTarget(S.targets[k]??ex.target);
+  const before=AthleteSuggest.setsOf(prev,S.unit,t.reps);
+  const sets=a.sets?.length||(blk.circuit?peek().rounds?.[b]||2:0)||prev?.sets?.length||before.length||t.sets;
+  const reps=Number(a.reps)||Number(prev?.reps)||before[0]?.r||t.reps;
+  return {sets:Math.max(1,Math.min(10,sets)),reps:Math.max(1,Math.min(300,reps)),timed:t.timed,targetReps:t.reps,prev};
+}
+// A set's weight in the current unit, or null when it has none.
+function setLoad(a,s){
+  const x=a.sets?.[s];if(!x||x.load==null||x.load==='')return null;
+  const n=Number(AthleteData.loadInUnit({load:x.load,unit:a.unit},S.unit));
+  return Number.isFinite(n)?n:null;
+}
+// The entry's overall load is its heaviest set, so trends and older views keep working.
+function syncLoad(e){
+  const loads=(e.sets||[]).map(x=>x.load).filter(v=>v!=null&&v!=='').map(Number).filter(Number.isFinite);
+  if(loads.length)e.load=trim(Math.max(...loads));else delete e.load;
+}
+function editSets(b,i,fn){
+  const plan=setPlan(b,i),l=dayLog(),id=key(b,i),e=l.entries[id]??(l.entries[id]={});
+  if(!Array.isArray(e.sets)){const w=AthleteData.loadInUnit(e,S.unit);e.sets=Array.from({length:plan.sets},()=>w?{load:w}:{})}
+  else if(e.unit&&e.unit!==S.unit)for(const x of e.sets)if(x.load)x.load=AthleteData.loadInUnit({load:x.load,unit:e.unit},S.unit);
+  e.unit=S.unit;
+  fn(e,plan);
+  // Keep the planned reps with logged sets, so the summary and next time's suggestion know them.
+  if(!e.reps&&e.sets.some(x=>x.load||x.reps))e.reps=String(plan.reps);
+  syncLoad(e);
+  if(blankEntry(e))delete l.entries[id];
+  tidy();save();
+}
+const slot=(e,s)=>{while(e.sets.length<=s)e.sets.push({});return e.sets[s]};
 function field(k,v,s=selected){dayLog(s)[k]=v;tidy(s);save()}
 function count(s){
   const l=S.days[s],p=session(s);let total=0,done=0,req=0,reqDone=0;
@@ -132,7 +168,7 @@ function dayState(s){
 }
 function exItem(k){const [p,b,i]=k.split(':').map(Number);return plan[p]?.[b]?.items?.[i]}
 function exName(k){return exItem(k)?.name}
-const useful=e=>!!e&&!!(e.load||e.actual||e.effort);
+const useful=e=>!!e&&!!(e.load||e.actual||e.effort||e.sets?.some(x=>x.load||x.reps));
 // Most recent earlier record of this exercise (same name and kind), wherever in the plan it was done.
 function lastRecord(ex,k){
   const days=Object.keys(S.days).filter(d=>d<selected).sort().reverse();
@@ -144,6 +180,14 @@ function lastRecord(ex,k){
   }
 }
 function summary(e){
+  const sets=(e.sets||[]).map(x=>({w:x.load?AthleteData.loadInUnit({load:x.load,unit:e.unit},S.unit):'',r:x.reps||e.reps||''})).filter(x=>x.w||x.r);
+  if(sets.length){
+    const ws=new Set(sets.map(x=>x.w)),rs=new Set(sets.map(x=>x.r)),r=sets[0].r,w=sets[0].w;
+    const body=ws.size===1&&rs.size===1?(r?`${sets.length} × ${r}${w?` at ${w} ${S.unit}`:''}`:`${sets.length} ${sets.length===1?'set':'sets'} at ${w} ${S.unit}`)
+      :rs.size===1?`${sets.map(x=>x.w||'–').join(', ')} ${S.unit}${r?` × ${r}`:''}`
+      :`${sets.map(x=>`${x.w||'–'}×${x.r||'?'}`).join(', ')} ${S.unit}`;
+    return [body,e.effort?`effort ${e.effort}`:''].filter(Boolean).join(' · ');
+  }
   const load=AthleteData.loadInUnit(e,S.unit);
   return [load?`${load} ${S.unit}`:'',e.actual||'',e.effort?`effort ${e.effort}`:''].filter(Boolean).join(' · ');
 }
@@ -255,15 +299,29 @@ function logger(e,b,i,a,k,target,prev,was){
   return `<div class="ex-log">
     ${e.tip?`<p class="tip">${esc(e.tip)}</p>`:''}
     ${was?`<button type="button" class="last" data-act="copyLast" ${ds} data-fid="copy:${id}"><span class="last-text"><small>Last time, ${esc(fmtShort(prev.date))}</small><strong>${esc(was)}</strong></span><span class="last-use">Use again</span></button>`:''}
-    <div class="log-grid${e.kind==='load'?' two':''}">
-      ${e.kind==='load'?`<div class="f"><label for="load-${id}">Weight (${esc(S.unit)})</label><div class="stepper"><button type="button" data-act="step" data-n="-1" ${ds} data-fid="less:${id}" aria-label="Less weight">${icon('minus')}</button><input id="load-${id}" type="number" inputmode="decimal" min="0" step="any" value="${esc(AthleteData.loadInUnit(a,S.unit))}" placeholder="${esc(prev?AthleteData.loadInUnit(prev,S.unit):'0')}" data-in="entry" data-k="load" ${ds} data-fid="load:${id}"><button type="button" data-act="step" data-n="1" ${ds} data-fid="more:${id}" aria-label="More weight">${icon('plus')}</button></div></div>`:''}
-      <div class="f"><label for="actual-${id}">${actual}</label><input id="actual-${id}" type="text" maxlength="1000" autocomplete="off" value="${esc(a.actual)}" placeholder="${esc(prev?.actual||target)}" data-in="entry" data-k="actual" ${ds} data-fid="actual:${id}"></div>
-    </div>
-    <div class="f"><span class="label">Effort <small>1 easy · 10 all-out</small></span><div class="scale" role="group" aria-label="Effort out of 10">${Array.from({length:10},(_,n)=>`<button type="button" data-act="effort" data-v="${n+1}" ${ds} data-fid="effort:${id}:${n+1}" aria-pressed="${String(a.effort)===String(n+1)}">${n+1}</button>`).join('')}</div></div>
+    ${e.kind==='load'?setsView(b,i,a):`<div class="f"><label for="actual-${id}">${actual}</label><input id="actual-${id}" type="text" maxlength="1000" autocomplete="off" value="${esc(a.actual)}" placeholder="${esc(prev?.actual||target)}" data-in="entry" data-k="actual" ${ds} data-fid="actual:${id}"></div>`}
+    <div class="f"><span class="label">Effort <small>${e.kind==='load'?'hardest set, ':''}1 easy · 10 all-out</small></span><div class="scale" role="group" aria-label="Effort out of 10">${Array.from({length:10},(_,n)=>`<button type="button" data-act="effort" data-v="${n+1}" ${ds} data-fid="effort:${id}:${n+1}" aria-pressed="${String(a.effort)===String(n+1)}">${n+1}</button>`).join('')}</div></div>
     <div class="f"><label for="note-${id}">Note</label><input id="note-${id}" type="text" maxlength="20000" autocomplete="off" value="${esc(a.note)}" placeholder="Form, substitution, how it felt" data-in="entry" data-k="note" ${ds} data-fid="note:${id}"></div>
     <div class="f"><label for="target-${id}">Target from now on</label><div class="withlink"><input id="target-${id}" type="text" maxlength="1000" autocomplete="off" value="${esc(target)}" data-change="target" data-key="${k}" data-fid="target:${id}">${custom?`<button type="button" class="link" data-act="resetTarget" data-key="${k}" data-fid="reset:${id}">Reset</button>`:''}</div></div>
     <button type="button" class="btn primary wide" data-act="finish" ${ds} data-fid="finish:${id}">${a.done?'Close':'Done'}</button>
   </div>`;
+}
+function setsView(b,i,a){
+  const id=`${b}:${i}`,ds=`data-b="${b}" data-i="${i}"`,u=esc(S.unit),plan=setPlan(b,i);
+  const sug=AthleteSuggest.suggest(plan.prev,plan,S.unit),per=plan.timed?'Seconds':'Reps';
+  const counter=(act,label,value,less,more)=>`<div class="f"><span class="label" id="${act}-${id}">${label}</span><div class="stepper counter"><button type="button" data-act="${act}" data-n="-1" ${ds} data-fid="${act}-:${id}" aria-label="${less}">${icon('minus')}</button><output aria-labelledby="${act}-${id}" aria-live="polite">${value}</output><button type="button" data-act="${act}" data-n="1" ${ds} data-fid="${act}+:${id}" aria-label="${more}">${icon('plus')}</button></div></div>`;
+  const rows=Array.from({length:plan.sets},(_,s)=>{
+    const x=a.sets?.[s]??{},w=setLoad(a,s),hint=sug?trim(sug.loads[s]):'';
+    return `<li class="set"><span class="set-n">${s+1}</span>
+      <div class="stepper"><button type="button" data-act="step" data-n="-1" data-s="${s}" ${ds} data-fid="less:${id}:${s}" aria-label="Less weight, set ${s+1}">${icon('minus')}</button><input type="number" inputmode="decimal" min="0" step="any" value="${w==null?'':esc(trim(w))}" placeholder="${esc(hint||'0')}" aria-label="Set ${s+1} weight in ${u}${hint?`, suggested ${esc(hint)}`:''}" data-in="set" data-k="load" data-s="${s}" ${ds} data-fid="load:${id}:${s}"><button type="button" data-act="step" data-n="1" data-s="${s}" ${ds} data-fid="more:${id}:${s}" aria-label="More weight, set ${s+1}">${icon('plus')}</button></div>
+      <span class="set-x" aria-hidden="true">×</span>
+      <input class="set-reps" type="number" inputmode="numeric" min="0" step="1" value="${esc(x.reps)}" placeholder="${plan.reps}" aria-label="Set ${s+1} ${per.toLowerCase()} done" data-in="set" data-k="reps" data-s="${s}" ${ds} data-fid="reps:${id}:${s}">
+    </li>`;
+  }).join('');
+  const why=sug?`Suggested from ${esc(fmtShort(plan.prev.date))}: ${esc(AthleteSuggest.explain(sug,plan))}`:'Log weights and effort today, and next time each set gets a suggested weight.';
+  return `<div class="log-grid two">${counter('setCount','Sets',plan.sets,'Fewer sets','More sets')}${counter('repStep',`${per} per set`,plan.reps,`Fewer ${per.toLowerCase()}`,`More ${per.toLowerCase()}`)}</div>
+    <div class="f"><div class="sets-head"><span class="label">Weight (${u}) × ${per.toLowerCase()}, each set</span>${sug?`<button type="button" class="link" data-act="fillSuggested" ${ds} data-fid="fill:${id}">Use suggestions</button>`:''}</div>
+    <ol class="sets">${rows}</ol><p class="why">${why}</p></div>`;
 }
 function extras(l){
   const flagged=[l.shin,l.knee].some(x=>x==='Increasing'||x==='Pain');
@@ -397,7 +455,7 @@ function progressView(){
       return `<li><button type="button" class="hist" data-act="day" data-s="${d}" data-fid="hist:${d}"><span class="hist-top"><span class="hist-date">${esc(fmt(d))}</span><span class="hist-count">${c.total?`${c.done}/${c.total}`:''}</span></span><span class="hist-title">${esc(session(d)[1])}${l.sport?` <span class="hist-extra">+ ${esc(l.sport==='Both'?'tennis & pickleball':l.sport.toLowerCase())}${l.sportMin?` ${esc(l.sportMin)} min`:''}</span>`:''}</span>${l.notes?`<span class="hist-notes">${esc(l.notes)}</span>`:''}${flags.length?`<span class="hist-flags">${esc(flags.join(' · '))}</span>`:''}</button></li>`;
     }).join('')}</ul>`:'<p class="empty">Days you log will collect here, newest first.</p>'}
   </section>
-  <details class="fold"><summary>How to progress</summary><p>Change one thing at a time, and only when recovery is good.</p><ul class="plain"><li><strong>Strength.</strong> When every set reaches the top of the range twice with 2–3 reps in reserve, add 2.5–5% weight.</li><li><strong>Endurance.</strong> Add 5–10 seconds or a few reps; later add a round.</li><li><strong>Easy cardio.</strong> Add about 5 minutes when it’s well tolerated; keep it conversational.</li><li><strong>Intervals.</strong> Add one round before pushing output.</li><li><strong>Power.</strong> Stop when quality drops; don’t chase exhaustion.</li></ul></details>`;
+  <details class="fold"><summary>How to progress</summary><p>Change one thing at a time, and only when recovery is good.</p><ul class="plain"><li><strong>Strength.</strong> When every set reaches the top of the range twice with 2–3 reps in reserve, add 2.5–5% weight.</li><li><strong>Suggested weights.</strong> Each set starts from the same set last time. Effort 8 (about 2 reps left) holds the weight; each point easier adds about 2.5%, each point harder takes about 2.5% off. Each extra rep per set takes off about 2.5%, each rep fewer adds it. Timed carries move one step for an easy (6 or less) or very hard (9–10) effort. Rounded to 5 lb or 2.5 kg, and always yours to change.</li><li><strong>Endurance.</strong> Add 5–10 seconds or a few reps; later add a round.</li><li><strong>Easy cardio.</strong> Add about 5 minutes when it’s well tolerated; keep it conversational.</li><li><strong>Intervals.</strong> Add one round before pushing output.</li><li><strong>Power.</strong> Stop when quality drops; don’t chase exhaustion.</li></ul></details>`;
 }
 function addBench(){
   const n=S.bench.findIndex(b=>b.date===today());
@@ -498,19 +556,27 @@ const actions={
   done:d=>toggleDone(+d.b,+d.i),
   open:d=>{const id=`${d.b}:${d.i}`;openEx=openEx===id?null:id;render()},
   finish:d=>{if(getEntry(+d.b,+d.i).done){openEx=null;render()}else toggleDone(+d.b,+d.i)},
+  // A weight step on one set. From empty it starts at the suggestion, else the set above.
   step:d=>{
-    const b=+d.b,i=+d.i,a=getEntry(b,i),size=S.unit==='kg'?2.5:5;
-    const prev=lastRecord(session(selected)[b].items[i],key(b,i));
-    const shown=AthleteData.loadInUnit(a,S.unit);
-    const from=shown!==''&&Number.isFinite(Number(shown))?Number(shown)+Number(d.n)*size:Number(prev&&AthleteData.loadInUnit(prev,S.unit))||(Number(d.n)>0?size:0);
-    setEntry(b,i,'load',trim(Math.max(0,from)));render();
+    const b=+d.b,i=+d.i,s=+(d.s??0),n=Number(d.n),a=getEntry(b,i),size=AthleteSuggest.stepFor(S.unit),plan=setPlan(b,i);
+    const cur=setLoad(a,s),hint=AthleteSuggest.suggest(plan.prev,plan,S.unit)?.loads[s];
+    const from=cur!=null?cur+n*size:hint??(s>0?setLoad(a,s-1):null)??(n>0?size:0);
+    editSets(b,i,e=>{slot(e,s).load=trim(Math.max(0,from))});render();
+  },
+  setCount:d=>{editSets(+d.b,+d.i,(e,plan)=>{const want=Math.max(1,Math.min(10,plan.sets+Number(d.n)));slot(e,want-1);e.sets.length=want});render()},
+  repStep:d=>{editSets(+d.b,+d.i,(e,plan)=>{e.reps=String(Math.max(1,Math.min(300,plan.reps+Number(d.n)*(plan.timed?5:1))))});render()},
+  fillSuggested:d=>{
+    const b=+d.b,i=+d.i,plan=setPlan(b,i),sug=AthleteSuggest.suggest(plan.prev,plan,S.unit);if(!sug)return;
+    editSets(b,i,e=>sug.loads.forEach((w,s)=>{const x=slot(e,s);if(x.load==null||x.load==='')x.load=trim(w)}));
+    render();toast('Suggested weights filled in. Change any of them.');
   },
   effort:d=>{const b=+d.b,i=+d.i;setEntry(b,i,'effort',String(getEntry(b,i).effort)===d.v?'':d.v);render()},
   copyLast:d=>{
     const b=+d.b,i=+d.i,ex=session(selected)[b].items[i],prev=lastRecord(ex,key(b,i));if(!prev)return;
-    const load=AthleteData.loadInUnit(prev,S.unit);
-    if(load!==''&&ex.kind==='load')setEntry(b,i,'load',load);
-    if(prev.actual)setEntry(b,i,'actual',prev.actual);
+    if(ex.kind==='load'){
+      const plan=setPlan(b,i),sets=AthleteSuggest.setsOf(prev,S.unit,plan.targetReps);
+      if(sets.length)editSets(b,i,e=>{e.sets=sets.map(x=>({load:trim(x.w),reps:String(x.r)}));if(prev.reps)e.reps=prev.reps});
+    } else if(prev.actual)setEntry(b,i,'actual',prev.actual);
     render();
   },
   resetTarget:d=>{delete S.targets[d.key];save();render();toast('Target back to the plan’s default')},
@@ -550,6 +616,7 @@ const actions={
 };
 const typed={
   entry:(d,v)=>setEntry(+d.b,+d.i,d.k,v),
+  set:(d,v)=>editSets(+d.b,+d.i,e=>{const x=slot(e,+d.s);if(v==='')delete x[d.k];else x[d.k]=v}),
   field:(d,v)=>field(d.k,v),
   bench:(d,v,el)=>{
     S.bench[+d.n].values[+d.i]=v;save();
