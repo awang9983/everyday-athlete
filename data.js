@@ -59,6 +59,16 @@ globalThis.AthleteData = (() => {
         const entry = {};
         if (own(e,'done')) entry.done = bool(e.done);
         for (const field of ['load','actual','effort','note']) if (own(e,field)) entry[field] = value(e[field], field === 'note' ? 20000 : 1000);
+        if (own(e,'reps')) entry.reps = value(e.reps, 100);
+        if (own(e,'sets')) {
+          if (!Array.isArray(e.sets) || e.sets.length > 20) fail();
+          entry.sets = e.sets.map(x => {
+            object(x);
+            const set = {};
+            for (const f of ['load','reps']) if (own(x,f)) set[f] = value(x[f], 100);
+            return set;
+          });
+        }
         entry.unit = choice(e.unit ?? out.unit, ['lb','kg']);
         day.entries[k] = entry;
       }
@@ -96,7 +106,7 @@ globalThis.AthleteData = (() => {
   }
   function hasLog(l) {
     return !!l && (!!l.notes || !!l.sport || !!l.sportMin || !!l.sportEffort || !!l.shin || !!l.knee || !!l.next ||
-      Object.values(l.entries ?? {}).some(e => e.done || e.load || e.actual || e.effort || e.note) || Object.values(l.skipped ?? {}).some(Boolean) || Object.keys(l.rounds ?? {}).length > 0);
+      Object.values(l.entries ?? {}).some(e => e.done || e.load || e.actual || e.effort || e.note || e.reps || e.sets?.length) || Object.values(l.skipped ?? {}).some(Boolean) || Object.keys(l.rounds ?? {}).length > 0);
   }
   return {MAX_BYTES,empty,normalize,parseBackup,backup,loadInUnit,hasLog,date};
 })();

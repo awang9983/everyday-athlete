@@ -426,3 +426,14 @@ noscript main { max-width: 560px; margin: 0 auto; padding: 24px var(--gutter); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Sets: one weight per set ---------- */
+.stepper.counter output { display: grid; place-items: center; flex: 1; min-width: 0; height: 45px; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sets-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sets-head .label { margin-bottom: 0; }
+.sets { margin-top: 4px; padding: 0; list-style: none; }
+.set { display: grid; grid-template-columns: 20px minmax(0, 1fr) 12px 64px; align-items: center; gap: 8px; margin-top: 8px; }
+.set-n { color: var(--pencil); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.set-x { color: var(--pencil); text-align: center; }
+.set-reps { height: 48px; padding: 0 4px; text-align: center; font-weight: 600; }
+.why { margin-top: 10px; color: var(--pencil); font-size: 14px; }
