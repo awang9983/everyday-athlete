@@ -72,6 +72,7 @@ globalThis.AthleteData = (() => {
         entry.unit = choice(e.unit ?? out.unit, ['lb','kg']);
         day.entries[k] = entry;
       }
+      for (const k of ['warm','cool']) if (own(l,k)) day[k] = bool(l[k]);
       for (const [k,v] of Object.entries(object(l.skipped ?? {}))) { if (!['2','3'].includes(k)) fail(); day.skipped[k] = bool(v); }
       for (const [k,v] of Object.entries(object(l.rounds ?? {}))) { if (!['2','3'].includes(k)) fail(); day.rounds[k] = integer(Number(v),1,4); }
       out.days[d] = day;
@@ -105,7 +106,7 @@ globalThis.AthleteData = (() => {
     return String(Math.round((unit === 'kg' ? n / 2.2046226218 : n * 2.2046226218) * 100) / 100);
   }
   function hasLog(l) {
-    return !!l && (!!l.notes || !!l.sport || !!l.sportMin || !!l.sportEffort || !!l.shin || !!l.knee || !!l.next ||
+    return !!l && (!!l.warm || !!l.cool || !!l.notes || !!l.sport || !!l.sportMin || !!l.sportEffort || !!l.shin || !!l.knee || !!l.next ||
       Object.values(l.entries ?? {}).some(e => e.done || e.load || e.actual || e.effort || e.note || e.reps || e.sets?.length) || Object.values(l.skipped ?? {}).some(Boolean) || Object.keys(l.rounds ?? {}).length > 0);
   }
   return {MAX_BYTES,empty,normalize,parseBackup,backup,loadInUnit,hasLog,date};
