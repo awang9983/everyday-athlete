@@ -21,14 +21,14 @@ const plan=[
  ['Lower A','Lower-body strength',block('Lower-body strength A',E.lowerA),block('Easy cardio',cardio(20),{optional:true})],
  ['Circuit A','Muscular endurance',block('Conditioning circuit A',E.circuitA,{circuit:true}),block('Core endurance',E.core,{optional:true})],
  ['Upper A','Upper-body strength',block('Upper-body strength A',E.upperA),block('Easy cardio',cardio(25),{optional:true})],
- ['Recovery','Recovery & mobility',block('Mobility / easy walk',E.mobility)],
+ ['Recovery','Recovery & mobility',block('Mobility / easy walk',E.mobility,{mobility:true})],
  ['Full body','Strength & intervals',block('Full-body strength',E.full),block('Cardio intervals',intervals,{optional:true,hard:true})],
  ['Aerobic','Aerobic endurance',block('Aerobic endurance',cardio(30)),block('Lower-leg resilience',E.resilience,{optional:true})],
  ['Rest','Rest day'],
  ['Lower B','Lower-body strength',block('Lower-body strength B',E.lowerB),block('Explosiveness — before lifting',E.power,{optional:true,impact:true})],
  ['Aerobic','Aerobic & core',block('Aerobic endurance',cardio(25)),block('Core endurance',E.core,{optional:true})],
  ['Upper B','Strength & endurance',block('Upper-body strength B',E.upperB),block('Conditioning circuit B',E.circuitB,{circuit:true,optional:true})],
- ['Recovery','Recovery & mobility',block('Mobility / easy walk',E.mobility)],
+ ['Recovery','Recovery & mobility',block('Mobility / easy walk',E.mobility,{mobility:true})],
  ['Full body','Strength & intervals',block('Full-body strength',E.full),block('Cardio intervals',intervals,{optional:true,hard:true})],
  ['Aerobic','Aerobic endurance',block('Aerobic endurance',cardio(35)),block('Lower-leg resilience',E.resilience,{optional:true})],
  ['Rest','Rest day']
@@ -265,8 +265,36 @@ function todayView(){
     </div>
   </section>
   ${fresh&&st.total?'<p class="hint">Tick an exercise when it’s done. Tap its name to log weight, reps and effort.</p>':''}
+  ${routineView('warm',l)}
   ${p.slice(2).map((b,j)=>blockView(b,j+2,l)).join('')}
+  ${routineView('cool',l)}
   ${extras(l)}`;
+}
+/* ---------- Warm-up and cooldown: suggested from the day's exercises, never part of the ring ---------- */
+// The sessions that are on today: skipped and locked blocks don't shape the routine.
+function routineFor(s=selected){
+  const p=session(s),l=peek(s);
+  return AthleteStretch.routine(p.slice(2).filter((b,j)=>!l.skipped?.[j+2]&&!(b.impact&&!S.impact)));
+}
+const ROUTINE={warm:['Warm-up','Before you start'],cool:['Cooldown','When you finish']};
+function routineView(r,l){
+  const plan=routineFor();if(!plan)return '';
+  const part=plan[r],[title,when]=ROUTINE[r],open=openEx===r,done=!!l[r];
+  const focus=plan.focus.join(', ');
+  return `<section class="block routine routine-${r}">
+    <div class="block-head"><div><h2>${title}</h2><p class="kind">Suggested · ${when.toLowerCase()}</p></div></div>
+    <ul class="exlist"><li class="ex${done?' is-done':''}${open?' is-open':''}${justDone===r?' just':''}">
+      <div class="ex-row">
+        <button type="button" class="tick" data-act="routineDone" data-r="${r}" data-fid="tick:${r}" aria-pressed="${done}" aria-label="Done: ${title.toLowerCase()}">${icon('check')}</button>
+        <button type="button" class="ex-main" data-act="open" data-r="${r}" data-fid="open:${r}" aria-expanded="${open}">
+          <span class="ex-text"><span class="ex-name">${part.moves.length} moves · about ${part.minutes} min</span><span class="ex-target">For your ${esc(focus)}</span></span>${icon('chev','chev')}
+        </button>
+      </div>
+      ${open?`<div class="ex-log"><ol class="moves">${part.moves.map(m=>`<li><span class="move-head"><strong>${esc(m.name)}</strong><span>${esc(m.dose)}</span></span><span class="move-cue">${esc(m.cue)}</span></li>`).join('')}</ol>
+        <p class="why">${r==='warm'?'Moving stretches warm up what today works. Save the long holds for after.':'Hold each stretch gently, no bouncing. Mild tension, never pain.'}</p>
+        <button type="button" class="btn primary wide" data-act="routineDone" data-r="${r}" data-fid="finish:${r}">${done?'Close':'Done'}</button></div>`:''}
+    </li></ul>
+  </section>`;
 }
 function blockView(b,j,l){
   const skipped=!!l.skipped?.[j],locked=b.impact&&!S.impact;
@@ -554,7 +582,15 @@ const actions={
   day:d=>choose(d.s),
   week:d=>{weekOffset+=Number(d.n);render()},
   done:d=>toggleDone(+d.b,+d.i),
-  open:d=>{const id=`${d.b}:${d.i}`;openEx=openEx===id?null:id;render()},
+  open:d=>{const id=d.r??`${d.b}:${d.i}`;openEx=openEx===id?null:id;render()},
+  // Ticking a warm-up or cooldown, or pressing Done inside it. Done on a finished one just closes it.
+  routineDone:d=>{
+    const r=d.r,l=peek(),closing=openEx===r&&l[r]&&d.fid?.startsWith('finish');
+    if(closing){openEx=null;render();return}
+    const now=!l[r];dayLog()[r]=now;if(!now)delete S.days[selected][r];tidy();save();
+    if(now){buzz();justDone=r;if(openEx===r)openEx=null}
+    render();justDone=null;
+  },
   finish:d=>{if(getEntry(+d.b,+d.i).done){openEx=null;render()}else toggleDone(+d.b,+d.i)},
   // A weight step on one set. From empty it starts at the suggestion, else the set above.
   step:d=>{
