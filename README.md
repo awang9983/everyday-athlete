@@ -5,6 +5,7 @@ A small, installable training journal with a repeating 14-day plan, daily checkl
 ## How it works day to day
 
 - **Today.** Tick an exercise when it is done; tap its name to log weight, reps and effort. Your last result for that exercise sits under its name and can be reused with one tap. Weighted lifts are logged set by set: pick how many sets and reps, and each set has its own weight. From the second session on, each set shows a suggested weight (see Progress → How to progress for the rule) that you can fill in with one tap or type over. Optional blocks never hold up the day's ring, and a skipped block can be restored.
+- **Warm-up and cooldown.** Training days (not recovery or rest days) show a suggested warm-up above the workout and a cooldown below it, picked from the areas that day's exercises work: a few easy minutes, moving stretches and lighter ramp-up sets before; held stretches and slow breathing after. Skipping a session changes the picks. Tick them off if you like; they never count toward the ring. The rule lives in `stretch.js`.
 - **Week strip.** A tick means the main work is done, a ring shows how far along it is, a dashed ring is a day that passed unlogged. Swipe the strip or use the arrows to change week.
 - **Plan.** Tap a day to open it. Tap the swap arrows on a day, then another day, to trade them; swaps can be undone, and days with logs stay put.
 - **Progress.** Days trained this week, a four-week grid, a trend line per lift, benchmarks against your goals, and history.
@@ -39,7 +40,7 @@ node --test tests/*.test.cjs
 
 Fonts are self-hosted in `fonts/` (Besley Bold for headings, Atkinson Hyperlegible Next variable for text, about 110 KB together) under the SIL Open Font License; the licence texts sit beside them. They are cached for offline use like the rest of the app shell.
 
-Tests use synthetic data only. `data.js` validates and migrates the existing v1 format. `app.js` holds the plan and the interface: views are rendered as strings, and every control is wired through `data-act` / `data-in` / `data-change` attributes handled by one delegated listener, so the page's Content Security Policy allows no inline scripts. `style.css` keeps all colours and type in custom properties at the top. `pwa.js` manages installation and updates. `sw.js` caches only the static app shell in a scope-specific cache; it does not cache journals or backups.
+Tests use synthetic data only. `data.js` validates and migrates the existing v1 format. `suggest.js` holds the weight-suggestion rule and `stretch.js` the warm-up and cooldown picks. `app.js` holds the plan and the interface: views are rendered as strings, and every control is wired through `data-act` / `data-in` / `data-change` attributes handled by one delegated listener, so the page's Content Security Policy allows no inline scripts. `style.css` keeps all colours and type in custom properties at the top. `pwa.js` manages installation and updates. `sw.js` caches only the static app shell in a scope-specific cache; it does not cache journals or backups.
 
 When changing any cached file, bump `VERSION` in `sw.js`. New versions wait until **Update app** is selected, after a successful journal save. Cache cleanup is limited to this app's scope.
 

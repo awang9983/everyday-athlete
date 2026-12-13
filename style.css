@@ -437,3 +437,13 @@ noscript main { max-width: 560px; margin: 0 auto; padding: 24px var(--gutter); }
 .set-x { color: var(--pencil); text-align: center; }
 .set-reps { height: 48px; padding: 0 4px; text-align: center; font-weight: 600; }
 .why { margin-top: 10px; color: var(--pencil); font-size: 14px; }
+
+/* Warm-up and cooldown: a numbered list of moves inside the opened row. */
+.moves { margin: 0; padding: 0; list-style: none; counter-reset: move; }
+.moves li { display: grid; grid-template-columns: 26px minmax(0, 1fr); padding: 10px 0; border-bottom: 1px solid var(--rule); counter-increment: move; }
+.moves li::before { content: counter(move); grid-row: span 2; color: var(--pencil); font-size: 14px; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.moves li:first-child { padding-top: 0; }
+.move-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.move-head span { color: var(--pencil); font-size: 15px; }
+.move-cue { color: var(--pencil); font-size: 14px; }
+.routine .ex-log .btn { margin-top: 16px; }
