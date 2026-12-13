@@ -81,7 +81,7 @@ window.addEventListener('storage',e=>{
 
 /* ---------- View state ---------- */
 let selected=today(),tab='today',weekOffset=0,planOffset=0;
-let openEx=null,swapFrom=null,justDone=null;
+let openEx=null,swapFrom=null,justDone=null,swapMenu=null;
 const app=document.querySelector('#app');
 
 function toast(message,undo) {
@@ -105,8 +105,35 @@ function idx(s){return S.swaps[s]??baseIdx(s)}
 function session(s){return plan[idx(s)]}
 function key(b,i){return `${idx(selected)}:${b}:${i}`}
 function getEntry(b,i){return peek().entries[key(b,i)]??{}}
+/* ---------- Exercise swaps: a logged entry keeps the name it was done as ---------- */
+// The exercise in a slot on a day: what its logged entry says it was, else the swap in place now.
+function item(s,b,i){
+  const base=session(s)[b]?.items?.[i];if(!base)return base;
+  const e=peek(s).entries[`${idx(s)}:${b}:${i}`];
+  return AthleteSwap.resolve(base,e?e.as:S.subs[base.name]);
+}
+// The entry for a slot today, created on first write and stamped with a swapped exercise's name.
+function entryAt(b,i){
+  const l=dayLog(),id=key(b,i);
+  if(!l.entries[id]){const it=item(selected,b,i);l.entries[id]=it.swappedFrom?{as:it.name}:{}}
+  return l.entries[id];
+}
+// Swap the exercise in a slot from the selected day on, everywhere the plan has it. An entry already
+// logged in that slot moves to the new name with it (you did the new one); Undo puts both back.
+function swapExercise(b,i,name){
+  const base=session(selected)[b].items[i],id=key(b,i),s=selected,had=S.days[s]?.entries?.[id];
+  const before={sub:S.subs[base.name],entry:had&&JSON.parse(JSON.stringify(had))};
+  const put=(sub,entry)=>{
+    if(!sub||sub===base.name)delete S.subs[base.name];else S.subs[base.name]=sub;
+    const l=dayLog(s);if(entry&&!blankEntry(entry))l.entries[id]=entry;else delete l.entries[id];
+    tidy(s);save();render();
+  };
+  const keep=had&&{...had,as:name};if(keep&&(!name||name===base.name))delete keep.as;
+  swapMenu=null;put(name,keep);
+  toast(name&&name!==base.name?`${name} in place of ${base.name} from now on`:`Back to ${base.name}`,()=>put(before.sub,before.entry));
+}
 function setEntry(b,i,k,v){
-  const l=dayLog(),id=key(b,i),e=l.entries[id]??(l.entries[id]={});
+  const l=dayLog(),id=key(b,i),e=entryAt(b,i);
   e[k]=v;if(k==='load')e.unit=S.unit;
   if(blankEntry(e))delete l.entries[id];
   tidy();save();
@@ -116,7 +143,7 @@ const blankEntry=e=>!e.done&&!e.load&&!e.actual&&!e.effort&&!e.note&&!e.reps&&!e
 // How many sets and reps are planned for this exercise today: what you set here, else what you did
 // last time, else the target ("3 × 6–8" → 3 × 6). Circuits default to the day's rounds.
 function setPlan(b,i){
-  const blk=session(selected)[b],ex=blk.items[i],k=key(b,i),a=getEntry(b,i),prev=lastRecord(ex,k);
+  const blk=session(selected)[b],ex=item(selected,b,i),k=key(b,i),a=getEntry(b,i),prev=lastRecord(ex,k);
   const t=AthleteSuggest.parseTarget(S.targets[k]??ex.target);
   const before=AthleteSuggest.setsOf(prev,S.unit,t.reps);
   const sets=a.sets?.length||(blk.circuit?peek().rounds?.[b]||2:0)||prev?.sets?.length||before.length||t.sets;
@@ -135,7 +162,7 @@ function syncLoad(e){
   if(loads.length)e.load=trim(Math.max(...loads));else delete e.load;
 }
 function editSets(b,i,fn){
-  const plan=setPlan(b,i),l=dayLog(),id=key(b,i),e=l.entries[id]??(l.entries[id]={});
+  const plan=setPlan(b,i),l=dayLog(),id=key(b,i),e=entryAt(b,i);
   if(!Array.isArray(e.sets)){const w=AthleteData.loadInUnit(e,S.unit);e.sets=Array.from({length:plan.sets},()=>w?{load:w}:{})}
   else if(e.unit&&e.unit!==S.unit)for(const x of e.sets)if(x.load)x.load=AthleteData.loadInUnit({load:x.load,unit:e.unit},S.unit);
   e.unit=S.unit;
@@ -166,16 +193,18 @@ function dayState(s){
   const state=!c.total?'rest':c.reqDone>=c.req?'done':c.done?'partial':s<today()&&s>=S.start?'missed':'open';
   return {...c,state,pct:c.req?Math.round(100*c.reqDone/c.req):0};
 }
-function exItem(k){const [p,b,i]=k.split(':').map(Number);return plan[p]?.[b]?.items?.[i]}
-function exName(k){return exItem(k)?.name}
+// The exercise an entry was logged as: the plan's, or the swap it was done in place of.
+function exItem(k,e){const [p,b,i]=k.split(':').map(Number),it=plan[p]?.[b]?.items?.[i];return e?.as?AthleteSwap.resolve(it,e.as):it}
+function exName(k,e){return exItem(k,e)?.name}
 const useful=e=>!!e&&!!(e.load||e.actual||e.effort||e.sets?.some(x=>x.load||x.reps));
 // Most recent earlier record of this exercise (same name and kind), wherever in the plan it was done.
+// A swapped exercise has its own history: what was logged as it, never the exercise it replaced.
 function lastRecord(ex,k){
   const days=Object.keys(S.days).filter(d=>d<selected).sort().reverse();
-  const same=q=>{const it=exItem(q);return it?.name===ex.name&&it.kind===ex.kind};
+  const same=(q,e)=>{const it=exItem(q,e);return it?.name===ex.name&&it.kind===ex.kind};
   for(const d of days){
     const es=S.days[d].entries||{};
-    const hit=useful(es[k])?es[k]:Object.entries(es).find(([q,e])=>same(q)&&useful(e))?.[1];
+    const hit=useful(es[k])&&same(k,es[k])?es[k]:Object.entries(es).find(([q,e])=>useful(e)&&same(q,e))?.[1];
     if(hit)return {date:d,...hit};
   }
 }
@@ -274,7 +303,8 @@ function todayView(){
 // The sessions that are on today: skipped and locked blocks don't shape the routine.
 function routineFor(s=selected){
   const p=session(s),l=peek(s);
-  return AthleteStretch.routine(p.slice(2).filter((b,j)=>!l.skipped?.[j+2]&&!(b.impact&&!S.impact)));
+  const blocks=p.slice(2).map((b,j)=>({...b,items:b.items.map((_,i)=>item(s,j+2,i))}));
+  return AthleteStretch.routine(blocks.filter((b,j)=>!l.skipped?.[j+2]&&!(b.impact&&!S.impact)));
 }
 const ROUTINE={warm:['Warm-up','Before you start'],cool:['Cooldown','When you finish']};
 function routineView(r,l){
@@ -304,7 +334,7 @@ function blockView(b,j,l){
   if(locked)return `<section class="block is-off">${head}<p class="lockline">${icon('lock')}<span>Impact drills are locked. Stay with low-impact cardio until symptoms have settled and recurring pressure has been assessed. <button type="button" class="link" data-act="go" data-tab="settings">Unlock in Settings</button></span></p></section>`;
   if(skipped)return `<section class="block is-off">${head}<p class="quiet">Skipped or swapped for something else.</p></section>`;
   const rounds=b.circuit?`<div class="rounds"><span class="label" id="rounds-${j}">Rounds</span>${seg('rounds',j,[[1],[2],[3],[4]],l.rounds?.[j]||2,'Rounds')}<p class="quiet">Rest 20–40 s between moves, 90–120 s between rounds.</p></div>`:'';
-  return `<section class="block">${head}${rounds}<ul class="exlist">${b.items.map((e,i)=>exerciseView(e,j,i)).join('')}</ul></section>`;
+  return `<section class="block">${head}${rounds}<ul class="exlist">${b.items.map((_,i)=>exerciseView(item(selected,j,i),j,i)).join('')}</ul></section>`;
 }
 function exerciseView(e,b,i){
   const a=getEntry(b,i),k=key(b,i),id=`${b}:${i}`,open=openEx===id,target=S.targets[k]??e.target;
@@ -314,7 +344,7 @@ function exerciseView(e,b,i){
     <div class="ex-row">
       <button type="button" class="tick" data-act="done" data-b="${b}" data-i="${i}" data-fid="tick:${id}" aria-pressed="${!!a.done}" aria-label="Done: ${esc(e.name)}">${icon('check')}</button>
       <button type="button" class="ex-main" data-act="open" data-b="${b}" data-i="${i}" data-fid="open:${id}" aria-expanded="${open}">
-        <span class="ex-text"><span class="ex-name">${esc(e.name)}</span><span class="ex-target">${esc(target)}</span>${sub}</span>${icon('chev','chev')}
+        <span class="ex-text"><span class="ex-name">${esc(e.name)}</span><span class="ex-target">${esc(target)}${e.swappedFrom?` · in place of ${esc(e.swappedFrom)}`:''}</span>${sub}</span>${icon('chev','chev')}
       </button>
     </div>
     ${open?logger(e,b,i,a,k,target,prev,was):''}
@@ -325,14 +355,28 @@ function logger(e,b,i,a,k,target,prev,was){
   const actual={load:'Sets × reps',time:'Seconds held',cardio:'Minutes',interval:'Intervals done'}[e.kind]||'Reps done';
   const custom=S.targets[k]!=null&&S.targets[k]!==e.target;
   return `<div class="ex-log">
+    ${swapView(e,b,i)}
     ${e.tip?`<p class="tip">${esc(e.tip)}</p>`:''}
     ${was?`<button type="button" class="last" data-act="copyLast" ${ds} data-fid="copy:${id}"><span class="last-text"><small>Last time, ${esc(fmtShort(prev.date))}</small><strong>${esc(was)}</strong></span><span class="last-use">Use again</span></button>`:''}
     ${e.kind==='load'?setsView(b,i,a):`<div class="f"><label for="actual-${id}">${actual}</label><input id="actual-${id}" type="text" maxlength="1000" autocomplete="off" value="${esc(a.actual)}" placeholder="${esc(prev?.actual||target)}" data-in="entry" data-k="actual" ${ds} data-fid="actual:${id}"></div>`}
     <div class="f"><span class="label">Effort <small>${e.kind==='load'?'hardest set, ':''}1 easy · 10 all-out</small></span><div class="scale" role="group" aria-label="Effort out of 10">${Array.from({length:10},(_,n)=>`<button type="button" data-act="effort" data-v="${n+1}" ${ds} data-fid="effort:${id}:${n+1}" aria-pressed="${String(a.effort)===String(n+1)}">${n+1}</button>`).join('')}</div></div>
     <div class="f"><label for="note-${id}">Note</label><input id="note-${id}" type="text" maxlength="20000" autocomplete="off" value="${esc(a.note)}" placeholder="Form, substitution, how it felt" data-in="entry" data-k="note" ${ds} data-fid="note:${id}"></div>
-    <div class="f"><label for="target-${id}">Target from now on</label><div class="withlink"><input id="target-${id}" type="text" maxlength="1000" autocomplete="off" value="${esc(target)}" data-change="target" data-key="${k}" data-fid="target:${id}">${custom?`<button type="button" class="link" data-act="resetTarget" data-key="${k}" data-fid="reset:${id}">Reset</button>`:''}</div></div>
+    <div class="f"><label for="target-${id}">Target from now on</label><div class="withlink"><input id="target-${id}" type="text" maxlength="1000" autocomplete="off" value="${esc(target)}" data-change="target" data-key="${k}" data-def="${esc(e.target)}" data-fid="target:${id}">${custom?`<button type="button" class="link" data-act="resetTarget" data-key="${k}" data-fid="reset:${id}">Reset</button>`:''}</div></div>
     <button type="button" class="btn primary wide" data-act="finish" ${ds} data-fid="finish:${id}">${a.done?'Close':'Done'}</button>
   </div>`;
+}
+// Three alternatives for the same muscles, each with its own last-time line.
+function swapView(e,b,i){
+  const base=session(selected)[b].items[i],opts=AthleteSwap.options(base),id=`${b}:${i}`,ds=`data-b="${b}" data-i="${i}"`,open=swapMenu===id;
+  if(!opts.length)return '';
+  const works=n=>(AthleteStretch.WORKS[n]??[]).map(a=>AthleteStretch.AREA[a]).join(', ');
+  const choice=(x,from)=>{
+    const prev=lastRecord(x,key(b,i)),was=prev?summary(prev):'',on=x.name===e.name;
+    return `<li><button type="button" class="alt" data-act="useAlt" data-v="${esc(from?'':x.name)}" ${ds} data-fid="alt:${id}:${esc(x.name)}" aria-pressed="${on}">
+      <strong>${esc(x.name)}${from?' <small>(the plan’s)</small>':''}</strong><small>${works(x.name)?`Works ${esc(works(x.name))}`:''}${was?` · last ${esc(was)}`:''}</small></button></li>`;
+  };
+  return `<div class="swapline"><button type="button" class="link" data-act="swapMenu" ${ds} data-fid="swapMenu:${id}" aria-expanded="${open}">${icon('swap','inline')} ${e.swappedFrom?'Swapped · change':'Swap exercise'}</button>
+    ${open?`<ul class="alts">${opts.map(x=>choice(x)).join('')}${e.swappedFrom?choice(base,true):''}</ul><p class="why">Same muscles, different kit. The swap holds on later days too, and each exercise keeps its own weights and suggestions. Days already logged keep what you did.</p>`:''}</div>`;
 }
 function setsView(b,i,a){
   const id=`${b}:${i}`,ds=`data-b="${b}" data-i="${i}"`,u=esc(S.unit),plan=setPlan(b,i);
@@ -419,7 +463,7 @@ function swap(a,b){
 function liftSeries(){
   const by=new Map();
   for(const d of Object.keys(S.days).sort())for(const [k,e] of Object.entries(S.days[d].entries||{})){
-    const name=exName(k),n=Number(AthleteData.loadInUnit(e,S.unit));
+    const name=exName(k,e),n=Number(AthleteData.loadInUnit(e,S.unit));
     if(!name||!e.load||!Number.isFinite(n))continue;
     if(!by.has(name))by.set(name,[]);
     by.get(name).push({d,n});
@@ -566,7 +610,7 @@ function render(enter){
   updateSaveStatus();
 }
 function go(t){tab=t;planOffset=0;if(t!=='plan')swapFrom=null;render(true);window.scrollTo(0,0)}
-function choose(s){selected=s;weekOffset=0;openEx=null;go('today')}
+function choose(s){selected=s;weekOffset=0;openEx=null;swapMenu=null;go('today')}
 function toggleDone(b,i){
   const id=`${b}:${i}`,now=!getEntry(b,i).done,was=dayState(selected).state;
   setEntry(b,i,'done',now);
@@ -582,7 +626,9 @@ const actions={
   day:d=>choose(d.s),
   week:d=>{weekOffset+=Number(d.n);render()},
   done:d=>toggleDone(+d.b,+d.i),
-  open:d=>{const id=d.r??`${d.b}:${d.i}`;openEx=openEx===id?null:id;render()},
+  open:d=>{const id=d.r??`${d.b}:${d.i}`;openEx=openEx===id?null:id;swapMenu=null;render()},
+  swapMenu:d=>{const id=`${d.b}:${d.i}`;swapMenu=swapMenu===id?null:id;render()},
+  useAlt:d=>swapExercise(+d.b,+d.i,d.v),
   // Ticking a warm-up or cooldown, or pressing Done inside it. Done on a finished one just closes it.
   routineDone:d=>{
     const r=d.r,l=peek(),closing=openEx===r&&l[r]&&d.fid?.startsWith('finish');
@@ -608,7 +654,7 @@ const actions={
   },
   effort:d=>{const b=+d.b,i=+d.i;setEntry(b,i,'effort',String(getEntry(b,i).effort)===d.v?'':d.v);render()},
   copyLast:d=>{
-    const b=+d.b,i=+d.i,ex=session(selected)[b].items[i],prev=lastRecord(ex,key(b,i));if(!prev)return;
+    const b=+d.b,i=+d.i,ex=item(selected,b,i),prev=lastRecord(ex,key(b,i));if(!prev)return;
     if(ex.kind==='load'){
       const plan=setPlan(b,i),sets=AthleteSuggest.setsOf(prev,S.unit,plan.targetReps);
       if(sets.length)editSets(b,i,e=>{e.sets=sets.map(x=>({load:trim(x.w),reps:String(x.r)}));if(prev.reps)e.reps=prev.reps});
@@ -662,7 +708,7 @@ const typed={
 };
 const changed={
   target:(d,v,el)=>{
-    const def=exItem(d.key)?.target??'',val=v.trim();
+    const def=d.def??exItem(d.key)?.target??'',val=v.trim();
     if(!val||val===def)delete S.targets[d.key];else S.targets[d.key]=val;
     save();
     const shown=S.targets[d.key]??def,row=el.closest?.('.ex');

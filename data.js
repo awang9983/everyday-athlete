@@ -37,7 +37,7 @@ globalThis.AthleteData = (() => {
     if (!lengths[p] || !lengths[p][b-2] || i >= lengths[p][b-2]) fail();
     return k;
   };
-  const empty = start => ({start: date(start), days: {}, swaps: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb'});
+  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb'});
   function normalize(raw) {
     object(raw);
     const out = empty(raw.start);
@@ -60,6 +60,7 @@ globalThis.AthleteData = (() => {
         if (own(e,'done')) entry.done = bool(e.done);
         for (const field of ['load','actual','effort','note']) if (own(e,field)) entry[field] = value(e[field], field === 'note' ? 20000 : 1000);
         if (own(e,'reps')) entry.reps = value(e.reps, 100);
+        if (own(e,'as')) entry.as = text(e.as, 100);
         if (own(e,'sets')) {
           if (!Array.isArray(e.sets) || e.sets.length > 20) fail();
           entry.sets = e.sets.map(x => {
@@ -78,6 +79,8 @@ globalThis.AthleteData = (() => {
       out.days[d] = day;
     }
     for (const [d, i] of Object.entries(object(raw.swaps))) out.swaps[date(d)] = integer(i,0,13);
+    // Exercise swaps that hold from now on: planned name → the name done in its place.
+    for (const [k, v] of Object.entries(object(raw.subs ?? {}))) out.subs[text(k, 100)] = text(v, 100);
     for (const [k, v] of Object.entries(object(raw.targets))) out.targets[entryKey(k)] = text(v,1000);
     if (!Array.isArray(raw.bench) || raw.bench.length > 10000) fail();
     out.bench = raw.bench.map(b => {
