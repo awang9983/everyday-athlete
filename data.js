@@ -37,7 +37,27 @@ globalThis.AthleteData = (() => {
     if (!lengths[p] || !lengths[p][b-2] || i >= lengths[p][b-2]) fail();
     return k;
   };
-  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb'});
+  // Nutrition lives beside the training days, not inside them, so logging food never marks a training day as logged.
+  // Kept in step with nutrition.js (DEFAULTS and LIMITS); a test checks they match.
+  const FOOD_DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2000});
+  const FOOD_LIMITS = Object.freeze({protein: 1000, kcal: 20000});
+  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}});
+  // Journals from before nutrition tracking have no food fields: they get none logged and the default targets.
+  function foodOf(raw, out) {
+    for (const [d, f] of Object.entries(object(raw.food ?? {}))) {
+      date(d); object(f);
+      const day = {};
+      for (const k of ['protein', 'kcal']) if (own(f, k) && f[k] !== null) day[k] = integer(f[k], 0, FOOD_LIMITS[k]);
+      if (Object.keys(day).length) out.food[d] = day;
+    }
+    const t = object(raw.foodTargets ?? FOOD_DEFAULTS);
+    for (const k of ['protein', 'kcal']) {
+      const lo = integer(t[k + 'Min'] ?? FOOD_DEFAULTS[k + 'Min'], 0, FOOD_LIMITS[k]);
+      const hi = integer(t[k + 'Max'] ?? FOOD_DEFAULTS[k + 'Max'], 0, FOOD_LIMITS[k]);
+      if (lo > hi) fail();
+      out.foodTargets[k + 'Min'] = lo; out.foodTargets[k + 'Max'] = hi;
+    }
+  }
   function normalize(raw) {
     object(raw);
     const out = empty(raw.start);
@@ -88,6 +108,7 @@ globalThis.AthleteData = (() => {
       if (!Array.isArray(b.values) || b.values.length !== 9) fail();
       return {date: date(b.date), values: b.values.map(v => value(v,100))};
     });
+    foodOf(raw, out);
     return out;
   }
   function parseBackup(raw) {
@@ -112,6 +133,6 @@ globalThis.AthleteData = (() => {
     return !!l && (!!l.warm || !!l.cool || !!l.notes || !!l.sport || !!l.sportMin || !!l.sportEffort || !!l.shin || !!l.knee || !!l.next ||
       Object.values(l.entries ?? {}).some(e => e.done || e.load || e.actual || e.effort || e.note || e.reps || e.sets?.length) || Object.values(l.skipped ?? {}).some(Boolean) || Object.keys(l.rounds ?? {}).length > 0);
   }
-  return {MAX_BYTES,empty,normalize,parseBackup,backup,loadInUnit,hasLog,date};
+  return {MAX_BYTES,FOOD_DEFAULTS,FOOD_LIMITS,empty,normalize,parseBackup,backup,loadInUnit,hasLog,date};
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.AthleteData;
