@@ -44,7 +44,7 @@ globalThis.AthleteData = (() => {
   // Kept in step with nutrition.js (DEFAULTS and LIMITS); a test checks they match.
   const FOOD_DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2100});
   const FOOD_LIMITS = Object.freeze({protein: 1000, kcal: 20000});
-  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}, planV2: date(start), plyoStage: 0, kitchen: emptyKitchen()});
+  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}, planV2: date(start), plyoStage: 0, kitchen: emptyKitchen(), active: {}});
   // The Kitchen: this week's menu picks, last week's (so Choose for me can rotate), and the
   // grocery items and prep steps ticked off. Recipe ids are kept as plain short text: an id the
   // menu no longer has is simply ignored where it is shown.
@@ -71,6 +71,8 @@ globalThis.AthleteData = (() => {
       for (const k of ['protein', 'kcal']) if (own(f, k) && f[k] !== null) day[k] = integer(f[k], 0, FOOD_LIMITS[k]);
       if (Object.keys(day).length) out.food[d] = day;
     }
+    // Active calories by day, from Apple Health through a Shortcut, or typed.
+    for (const [d, v] of Object.entries(object(raw.active ?? {}))) out.active[date(d)] = integer(v, 0, 10000);
     const t = object(raw.foodTargets ?? FOOD_DEFAULTS);
     for (const k of ['protein', 'kcal']) {
       const lo = integer(t[k + 'Min'] ?? FOOD_DEFAULTS[k + 'Min'], 0, FOOD_LIMITS[k]);
