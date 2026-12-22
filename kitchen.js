@@ -115,6 +115,44 @@ globalThis.AthleteKitchen = (() => {
     R({id: 'jerky', slot: 'snack', name: 'Beef jerky, 2 oz, and an apple', serves: 1, items: [['Beef jerky', 57], ['Apples', 182]], steps: []})
   ]);
   const byId = id => RECIPES.find(r => r.id === id) ?? null;
+
+  // Usual delivery orders, each with a lighter order from the same place that fits one meal
+  // (about 550 kcal). `checked` figures come from the chain's published nutrition (as listed
+  // by nutrition sites in Dec 2026); the rest are estimates for a typical restaurant portion.
+  const O = (name, kcal, protein) => Object.freeze({name, kcal, protein});
+  const OUT = Object.freeze([
+    Object.freeze({id: 'popeyes', place: 'Popeyes', checked: true,
+      usual: O('Classic chicken sandwich and regular Cajun fries', 960, 31),
+      swap: O('5 blackened tenders and green beans', 330, 47)}),
+    Object.freeze({id: 'mcdonalds', place: 'McDonald’s', checked: true,
+      usual: O('Big Mac and medium fries', 900, 30),
+      swap: O('Quarter Pounder with cheese, no fries, diet drink', 520, 30)}),
+    Object.freeze({id: 'dominos', place: 'Domino’s', checked: true,
+      usual: O('3 slices medium hand-tossed pepperoni', 600, 24),
+      swap: O('2 slices, plus a protein shake at home', 520, 40)}),
+    Object.freeze({id: 'thai', place: 'Thai', checked: false,
+      usual: O('Chicken curry with a full plate of rice', 1000, 35),
+      swap: O('Same curry, half the rice, extra chicken', 650, 45)}),
+    Object.freeze({id: 'indian', place: 'Indian', checked: false,
+      usual: O('Butter chicken, rice and naan', 1300, 45),
+      swap: O('Tandoori chicken and rice, no naan', 650, 50)})
+  ]);
+  // An order by its log id, `place:usual` or `place:swap`.
+  function order(id) {
+    const [p, which] = String(id).split(':'), o = OUT.find(x => x.id === p);
+    return o && (which === 'usual' || which === 'swap') ? {...o[which], place: o.place, checked: o.checked} : null;
+  }
+
+  // What still fits in a day after what is logged: calories left under the top of the range,
+  // protein still needed to reach the bottom, and the snacks that close the gap without going
+  // over, best protein per calorie first. `prefer` (this week's snack picks) come first on ties.
+  function rest(food, t, prefer = []) {
+    const kcalLeft = t.kcalMax - (food?.kcal ?? 0), proteinLeft = Math.max(0, t.proteinMin - (food?.protein ?? 0));
+    const fits = RECIPES.filter(r => r.slot === 'snack').map(r => ({id: r.id, name: r.name, ...macros(r)}))
+      .filter(s => s.kcal <= kcalLeft)
+      .sort((a, b) => b.protein / b.kcal - a.protein / a.kcal || prefer.includes(b.id) - prefer.includes(a.id));
+    return {kcalLeft, proteinLeft, fits};
+  }
   // How many portions a week of picks needs: a breakfast a day, two preps covering lunch and
   // dinner (7 each), and two snacks a day (7 each).
   const WEEK = Object.freeze({breakfast: 7, prep: 7, snack: 7});
@@ -200,6 +238,6 @@ globalThis.AthleteKitchen = (() => {
     return steps;
   }
 
-  return {FOODS, AISLES, RECIPES, WEEK, COUNT, STATIONS, byId, macros, clean, complete, choose, day, groceries, prep};
+  return {FOODS, AISLES, RECIPES, OUT, order, rest, WEEK, COUNT, STATIONS, byId, macros, clean, complete, choose, day, groceries, prep};
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.AthleteKitchen;

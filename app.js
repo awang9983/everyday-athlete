@@ -118,7 +118,7 @@ window.addEventListener('storage',e=>{
 });
 
 /* ---------- View state ---------- */
-let selected=today(),tab='today',weekOffset=0,planOffset=0;
+let selected=today(),tab='today',weekOffset=0,planOffset=0,openOut=false;
 let openEx=null,swapFrom=null,justDone=null,swapMenu=null;
 const app=document.querySelector('#app');
 
@@ -510,7 +510,9 @@ function foodView(){
     <div class="block-head"><div><h2>Protein and calories</h2><p class="kind">Day totals. Tap to add, or type the total.</p></div></div>
     <div class="quickadd" role="group" aria-label="Quick add">${AthleteFood.QUICK.map(q=>`<button type="button" class="btn" data-act="quickFood" data-id="${q.id}" data-fid="quick:${q.id}"><b>${esc(q.label)}</b> <span>+${q.protein} g · ${q.kcal} kcal</span></button>`).join('')}</div>
     ${menuAdd()}
+    ${eatOutAdd()}
     ${fuelRow('protein','Protein',f.protein??null)}
+    ${restTip(f)}
     ${fuelRow('kcal','Calories',f.kcal??null)}
   </section>`;
 }
@@ -521,9 +523,27 @@ function menuAdd(){
   return `<p class="kind menu-label">From this week’s menu</p><div class="menuadd" role="group" aria-label="Add from this week’s menu">${ids.map(id=>{const r=AthleteKitchen.byId(id),m=AthleteKitchen.macros(r);
     return `<button type="button" class="btn" data-act="quickFood" data-id="menu:${esc(id)}" data-fid="menu:${esc(id)}"><b>${esc(r.name)}</b> <span>+${m.protein} g · ${m.kcal} kcal</span></button>`}).join('')}</div>`;
 }
+// Delivery orders: the usual and a lighter one from the same place. Estimates say so.
+const outTag=o=>o.checked?'':' (estimate)';
+function eatOutAdd(){
+  return `<details class="fold inner eatout"${openOut?' open':''} data-toggle="openOut"><summary>Eating out</summary>
+    <p class="kind">Your usual order, or a lighter one from the same place that fits one meal. Figures marked estimate are for a typical restaurant portion; the rest are the chain’s published numbers.</p>
+    ${AthleteKitchen.OUT.map(o=>`<h3 class="aisle">${esc(o.place)}${o.checked?'':' · estimate'}</h3><div class="menuadd">${['usual','swap'].map(w=>{const x=o[w];
+      return `<button type="button" class="btn${w==='swap'?' lighter':''}" data-act="quickFood" data-id="out:${o.id}:${w}" data-fid="out:${o.id}:${w}"><b>${w==='swap'?'Lighter: ':''}${esc(x.name)}</b> <span>+${x.protein} g · ${num(x.kcal)} kcal</span></button>`}).join('')}</div>`).join('')}
+  </details>`;
+}
+// Once calories are logged and protein is short: what still fits, best protein per calorie first.
+function restTip(f){
+  if(f.kcal==null||f.protein==null)return '';
+  const r=AthleteKitchen.rest(f,S.foodTargets,AthleteKitchen.clean(S.kitchen.picks).snack);
+  if(!r.proteinLeft)return '';
+  const best=r.fits[0];
+  if(!best)return `<p class="notice plain-note">${r.proteinLeft} g protein to go and no snack fits under ${num(S.foodTargets.kcalMax)} kcal today. A protein shake (+24 g, 120 kcal) is the smallest step over, and protein matters more than a few calories.</p>`;
+  return `<p class="notice plain-note">${r.proteinLeft} g protein to go, ${num(r.kcalLeft)} kcal left. Best fit: ${esc(best.name.toLowerCase())} (+${best.protein} g, ${best.kcal} kcal). <button type="button" class="link" data-act="quickFood" data-id="menu:${best.id}" data-fid="rest:${best.id}">Add it</button></p>`;
+}
 function quickFood(id){
-  const r=id.startsWith('menu:')&&AthleteKitchen.byId(id.slice(5));
-  const q=r?{label:r.name,...AthleteKitchen.macros(r)}:AthleteFood.QUICK.find(x=>x.id===id);if(!q)return;
+  const r=id.startsWith('menu:')&&AthleteKitchen.byId(id.slice(5)),o=id.startsWith('out:')&&AthleteKitchen.order(id.slice(4));
+  const q=r?{label:r.name,...AthleteKitchen.macros(r)}:o?{label:`${o.place}: ${o.name}${outTag(o)}`,kcal:o.kcal,protein:o.protein}:AthleteFood.QUICK.find(x=>x.id===id);if(!q)return;
   const s=selected,before=S.food[s]?{...S.food[s]}:null;
   for(const k of ['protein','kcal'])setFood(s,k,Math.min(AthleteFood.LIMITS[k],(S.food[s]?.[k]??0)+q[k]));
   save();render();
@@ -811,8 +831,16 @@ function kitchenView(){
   <p class="lede">${full?`A day on this menu: <b>${num(day.kcal)} kcal</b> and <b>${num(day.protein)} g protein</b> (your targets: ${num(t.kcalMin)}–${num(t.kcalMax)} kcal, ${num(t.proteinMin)}–${num(t.proteinMax)} g). Log meals from Today.`
     :'Pick a breakfast, two lunch and dinner preps and two snacks for the week, or let the app choose. The shopping list and prep steps follow.'}</p>
   <div class="btnrow"><button type="button" class="btn${full?'':' primary'}" data-act="chooseMenu" data-fid="chooseMenu"${full?' disabled':''}>${any?'Fill the rest for me':'Choose for me'}</button>${any?'<button type="button" class="btn" data-act="newWeek" data-fid="newWeek">Start a new week</button>':''}</div>
-  ${menu}${shopView}${prepView}
+  ${menu}${shopView}${prepView}${outView()}
   <p class="tip">Calories and protein are computed from ingredient weights (raw meat, dry rice and pasta) using USDA figures, so they are close but not exact.</p>`;
+}
+function outView(){
+  return `<section class="block">
+    <div class="block-head"><div><h2>Eating out</h2><p class="kind">Your usual delivery orders next to a lighter one from the same place. Log either from Today under Protein and calories.</p></div></div>
+    <ul class="menu">${AthleteKitchen.OUT.map(o=>`<li class="outrow"><p class="ex-name">${esc(o.place)}${o.checked?'':' <small class="est">estimate</small>'}</p>
+      <p class="ex-target">Usual: ${esc(o.usual.name)}, ${num(o.usual.kcal)} kcal, ${o.usual.protein} g protein</p>
+      <p class="ex-target lighter-line">Lighter: ${esc(o.swap.name)}, ${num(o.swap.kcal)} kcal, ${o.swap.protein} g protein</p></li>`).join('')}</ul>
+  </section>`;
 }
 const kitchenBefore=()=>JSON.parse(JSON.stringify(S.kitchen));
 function kitchenUndo(before,msg){save();render();toast(msg,()=>{S.kitchen=before;save();render()})}
@@ -966,6 +994,8 @@ document.addEventListener?.('click',e=>{
   const el=e.target.closest?.('[data-act]');
   if(el&&!el.disabled)actions[el.dataset.act]?.(el.dataset,el);
 });
+// The Eating out list stays open across redraws (logging redraws the page).
+document.addEventListener?.('toggle',e=>{if(e.target.dataset?.toggle==='openOut')openOut=e.target.open},true);
 document.addEventListener?.('input',e=>{const el=e.target;typed[el.dataset?.in]?.(el.dataset,el.value,el)});
 document.addEventListener?.('change',e=>{const el=e.target;changed[el.dataset?.change]?.(el.dataset,el.value,el)});
 // Swipe the week strip to move a week at a time.
