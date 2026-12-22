@@ -17,6 +17,8 @@ const E={
 const cardio=(n)=>[ex('Easy aerobic session',`${n} min · conversational effort`,'cardio','Bike, elliptical or swim initially; jogging only after return-to-impact criteria are met.')];
 const intervals=[ex('Bike intervals','5 min warm-up; 6 × (30s hard / 90s easy); 5 min cool-down','interval','Peak effort 7–8/10, not all-out. Replace with intense racket sport if applicable.')];
 const block=(title,items,opts={})=>({title,items,...opts});
+// Blocks marked first are shown ahead of the others. Their index (and so their saved entry keys) never changes.
+const shown=p=>p.slice(2).map((b,j)=>({b,n:j+2})).sort((x,y)=>(y.b.first?1:0)-(x.b.first?1:0));
 const plan=[
  ['Lower A','Lower-body strength',block('Lower-body strength A',E.lowerA),block('Easy cardio',cardio(20),{optional:true})],
  ['Circuit A','Muscular endurance',block('Conditioning circuit A',E.circuitA,{circuit:true}),block('Core endurance',E.core,{optional:true})],
@@ -25,7 +27,7 @@ const plan=[
  ['Full body','Strength & intervals',block('Full-body strength',E.full),block('Cardio intervals',intervals,{optional:true,hard:true})],
  ['Aerobic','Aerobic endurance',block('Aerobic endurance',cardio(30)),block('Lower-leg resilience',E.resilience,{optional:true})],
  ['Rest','Rest day'],
- ['Lower B','Lower-body strength',block('Lower-body strength B',E.lowerB),block('Explosiveness — before lifting',E.power,{optional:true,impact:true})],
+ ['Lower B','Lower-body strength',block('Lower-body strength B',E.lowerB),block('Explosiveness — before lifting',E.power,{optional:true,impact:true,first:true})],
  ['Aerobic','Aerobic & core',block('Aerobic endurance',cardio(25)),block('Core endurance',E.core,{optional:true})],
  ['Upper B','Strength & endurance',block('Upper-body strength B',E.upperB),block('Conditioning circuit B',E.circuitB,{circuit:true,optional:true})],
  ['Recovery','Recovery & mobility',block('Mobility / easy walk',E.mobility,{mobility:true})],
@@ -295,7 +297,7 @@ function todayView(){
   </section>
   ${fresh&&st.total?'<p class="hint">Tick an exercise when it’s done. Tap its name to log weight, reps and effort.</p>':''}
   ${routineView('warm',l)}
-  ${p.slice(2).map((b,j)=>blockView(b,j+2,l)).join('')}
+  ${shown(p).map(({b,n})=>blockView(b,n,l)).join('')}
   ${routineView('cool',l)}
   ${extras(l)}`;
 }
@@ -395,9 +397,64 @@ function setsView(b,i,a){
     <div class="f"><div class="sets-head"><span class="label">Weight (${u}) × ${per.toLowerCase()}, each set</span>${sug?`<button type="button" class="link" data-act="fillSuggested" ${ds} data-fid="fill:${id}">Use suggestions</button>`:''}</div>
     <ol class="sets">${rows}</ol><p class="why">${why}</p></div>`;
 }
+/* ---------- Nutrition ---------- */
+const FOOD_UNIT={protein:'g',kcal:'kcal'};
+const foodKind=k=>k.startsWith('protein')?'protein':'kcal';
+const num=n=>Number(n).toLocaleString('en-US');
+function setFood(s,k,v){
+  const f=S.food[s]??(S.food[s]={});
+  if(v==null)delete f[k];else f[k]=v;
+  if(!Object.keys(f).length)delete S.food[s];
+}
+// One line per total: the number, a bar with the target range marked on it, and where it stands.
+function fuelRow(k,label,v){
+  const t=S.foodTargets,min=t[k+'Min'],max=t[k+'Max'],u=FOOD_UNIT[k],st=AthleteFood.status(v,min,max);
+  // Extra protein is fine; extra calories are not.
+  const tone=st==='in'||(st==='over'&&k==='protein')?'good':st==='over'?'over':st;
+  const words=st==='unset'?`Target ${num(min)}–${num(max)} ${u}`
+    :st==='under'?`${num(min-v)} ${u} to reach ${num(min)}–${num(max)}`
+    :st==='in'?`In range (${num(min)}–${num(max)} ${u})`
+    :k==='protein'?`Target reached (${num(min)}–${num(max)} ${u})`:`${num(v-max)} ${u} over ${num(max)}`;
+  const top=Math.max(max*1.25,v??0),pct=x=>Math.min(100,100*x/top).toFixed(1);
+  return `<div class="fuel is-${tone}">
+    <div class="fuel-top"><label for="food-${k}">${label} <small>(${u})</small></label>
+    <input id="food-${k}" type="number" inputmode="numeric" min="0" max="${AthleteFood.LIMITS[k]}" step="1" value="${v??''}" placeholder="–" data-change="food" data-k="${k}" data-fid="food:${k}"></div>
+    <div class="fuel-bar" aria-hidden="true"><span class="fuel-band" style="left:${pct(min)}%;width:${(pct(max)-pct(min)).toFixed(1)}%"></span>${v?`<span class="fuel-fill" style="width:${pct(v)}%"></span>`:''}</div>
+    <p class="fuel-words">${esc(words)}</p>
+  </div>`;
+}
+function foodView(){
+  const f=S.food[selected]??{};
+  return `<section class="block food">
+    <div class="block-head"><div><h2>Protein and calories</h2><p class="kind">Day totals. Tap to add, or type the total.</p></div></div>
+    <div class="quickadd" role="group" aria-label="Quick add">${AthleteFood.QUICK.map(q=>`<button type="button" class="btn" data-act="quickFood" data-id="${q.id}" data-fid="quick:${q.id}"><b>${esc(q.label)}</b> <span>+${q.protein} g · ${q.kcal} kcal</span></button>`).join('')}</div>
+    ${fuelRow('protein','Protein',f.protein??null)}
+    ${fuelRow('kcal','Calories',f.kcal??null)}
+  </section>`;
+}
+function quickFood(id){
+  const q=AthleteFood.QUICK.find(x=>x.id===id);if(!q)return;
+  const s=selected,before=S.food[s]?{...S.food[s]}:null;
+  for(const k of ['protein','kcal'])setFood(s,k,Math.min(AthleteFood.LIMITS[k],(S.food[s]?.[k]??0)+q[k]));
+  save();render();
+  toast(`${q.label} added: +${q.protein} g protein, +${q.kcal} kcal`,()=>{if(before)S.food[s]=before;else delete S.food[s];save();render()});
+}
+function foodTotal(k,v){
+  const r=AthleteFood.parse(k,v);
+  if(!r.ok){toast(`Enter a whole number from 0 to ${num(AthleteFood.LIMITS[k])}`);render();return}
+  setFood(selected,k,r.value);save();render();
+}
+function foodTarget(k,v){
+  const r=AthleteFood.parse(foodKind(k),v),next={...S.foodTargets,[k]:r.value};
+  if(!r.ok||r.value==null){toast(`Enter a whole number from 0 to ${num(AthleteFood.LIMITS[foodKind(k)])}`);render();return}
+  if(!AthleteFood.validTargets(next)){toast('The low end can’t be above the high end');render();return}
+  S.foodTargets=next;save();render();toast('Target updated');
+}
+
 function extras(l){
   const flagged=[l.shin,l.knee].some(x=>x==='Increasing'||x==='Pain');
-  return `<section class="block">
+  return `${foodView()}
+  <section class="block">
     <div class="block-head"><div><h2>Anything else?</h2><p class="kind">Tennis, pickleball or other activity</p></div></div>
     ${seg('pick','sport',[['Tennis'],['Pickleball'],['Both'],['Other']],l.sport,'Activity')}
     ${l.sport?`<div class="log-grid two sportrow">
@@ -424,7 +481,7 @@ function planView(){
   const row=i=>{
     const s=plus(start,i),p=session(s),st=dayState(s),logged=AthleteData.hasLog(S.days[s]);
     const from=swapFrom===s,blocked=!!swapFrom&&!from&&logged;
-    const sub=blocked?'Already logged, so it stays put':from?'Tap another day to trade with':p.slice(2).map(b=>b.title).join(' + ')||'Nothing scheduled';
+    const sub=blocked?'Already logged, so it stays put':from?'Tap another day to trade with':shown(p).map(({b})=>b.title).join(' + ')||'Nothing scheduled';
     return `<li class="plan-row${s===now?' is-today':''}${from?' is-from':''}${blocked?' is-blocked':''}">
       <button type="button" class="plan-main" data-act="planDay" data-s="${s}" data-fid="plan:${s}" ${blocked?'disabled':''} ${s===now?'aria-current="date"':''}>
         <span class="plan-date"><span>${esc(fmt(s,{weekday:'short'}))}</span><b>${date(s).getDate()}</b></span>
@@ -498,6 +555,7 @@ function progressView(){
   <div class="pagehead"><h1>Progress</h1></div>
   <p class="tally"><b>${trained}<small>/${planned}</small></b> days trained this week</p>
   <p class="quiet">${ds.length} ${ds.length===1?'day':'days'} and ${completed} ${completed===1?'exercise':'exercises'} logged in all.</p>
+  ${proteinView(now)}
   <section class="block">
     <div class="block-head"><div><h2>Last four weeks</h2><p class="kind">Fuller squares mean more of the day’s main work done</p></div></div>
     <div class="gridhead" aria-hidden="true">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}</div>
@@ -529,6 +587,14 @@ function progressView(){
   </section>
   <details class="fold"><summary>How to progress</summary><p>Change one thing at a time, and only when recovery is good.</p><ul class="plain"><li><strong>Strength.</strong> When every set reaches the top of the range twice with 2–3 reps in reserve, add 2.5–5% weight.</li><li><strong>Suggested weights.</strong> Each set starts from the same set last time. Effort 8 (about 2 reps left) holds the weight; each point easier adds about 2.5%, each point harder takes about 2.5% off. Each extra rep per set takes off about 2.5%, each rep fewer adds it. Timed carries move one step for an easy (6 or less) or very hard (9–10) effort. Rounded to 5 lb or 2.5 kg, and always yours to change.</li><li><strong>Endurance.</strong> Add 5–10 seconds or a few reps; later add a round.</li><li><strong>Easy cardio.</strong> Add about 5 minutes when it’s well tolerated; keep it conversational.</li><li><strong>Intervals.</strong> Add one round before pushing output.</li><li><strong>Power.</strong> Stop when quality drops; don’t chase exhaustion.</li></ul></details>`;
 }
+function proteinView(now){
+  const min=S.foodTargets.proteinMin;
+  const row=n=>{const h=AthleteFood.proteinHits(S.food,now,n,min);return `<li><b>${h.hit}<small>/${n}</small></b><span>last ${n} days<small>${h.logged===n?'every day logged':`${h.logged} of ${n} logged`}</small></span></li>`};
+  return `<section class="block">
+    <div class="block-head"><div><h2>Protein</h2><p class="kind">Days at ${num(min)} g or more. A day with nothing logged isn’t a hit, and shows in the logged count.</p></div></div>
+    <ul class="hits">${row(7)}${row(14)}</ul>
+  </section>`;
+}
 function addBench(){
   const n=S.bench.findIndex(b=>b.date===today());
   if(n>=0){toast('Today’s entry is already open');return}
@@ -554,6 +620,10 @@ function settingsView(){
     <div class="setrow"><span class="setlabel"><span>Weight units</span><small>Past entries are converted for display; what you typed is kept.</small></span>${seg('unit','unit',[['lb'],['kg']],S.unit,'Weight units')}</div>
     <div class="setrow"><label for="impact"><span>Impact drills</span><small>Jumps and bounds. Keep off while symptoms are present, and follow your clinician’s guidance before returning to impact.</small></label><button type="button" id="impact" class="switch" role="switch" aria-checked="${S.impact}" data-act="impact" data-fid="impact"><span></span></button></div>
     <p class="quiet">Defaults: strength at 2–3 reps in reserve, easy cardio at 3–4 out of 10, circuits at 2 rounds. Optional sessions really are optional.</p>
+  </section>
+  <section class="block">
+    <div class="block-head"><div><h2>Nutrition targets</h2><p class="kind">Daily ranges for Today and Progress. Protein counts as hit from the low end.</p></div></div>
+    ${[['protein','Protein'],['kcal','Calories']].map(([k,label])=>`<div class="setrow"><span class="setlabel"><span>${label}</span><small>${FOOD_UNIT[k]} a day</small></span><span class="range"><input type="number" inputmode="numeric" min="0" max="${AthleteFood.LIMITS[k]}" step="1" value="${S.foodTargets[k+'Min']}" aria-label="${label}, low end" data-change="foodTarget" data-k="${k}Min" data-fid="foodTarget:${k}Min"><span aria-hidden="true">–</span><input type="number" inputmode="numeric" min="0" max="${AthleteFood.LIMITS[k]}" step="1" value="${S.foodTargets[k+'Max']}" aria-label="${label}, high end" data-change="foodTarget" data-k="${k}Max" data-fid="foodTarget:${k}Max"></span></div>`).join('')}
   </section>
   <section class="block">
     <div class="block-head"><div><h2>Your journal</h2><p class="kind">${storageOK&&!storageConflict?'Saved on this device only. No account, no sync, no analytics.':'Not saving right now. Export a backup before closing.'}</p></div></div>
@@ -685,6 +755,7 @@ const actions={
   cycle:d=>{planOffset+=Number(d.n);render()},
   runLevel:d=>{S.runLevel=Number(d.v);save();render()},
   addBench,
+  quickFood:d=>quickFood(d.id),
   delBench:d=>delBench(+d.n),
   unit:d=>{S.unit=d.v;save();render()},
   impact:()=>{S.impact=!S.impact;save();render()},
@@ -715,7 +786,9 @@ const changed={
     if(row){row.querySelector('.ex-target').textContent=shown;if(el.value!==shown)el.value=shown}
     toast(val&&val!==def?'Target updated from here on':'Target back to the plan’s default');
   },
-  start:(d,v)=>changeStart(v)
+  start:(d,v)=>changeStart(v),
+  food:(d,v,el)=>el?.validity?.badInput?(toast('Enter a whole number'),render()):foodTotal(d.k,v),
+  foodTarget:(d,v)=>foodTarget(d.k,v)
 };
 document.addEventListener?.('click',e=>{
   const el=e.target.closest?.('[data-act]');
