@@ -485,3 +485,8 @@ noscript main { max-width: 560px; margin: 0 auto; padding: 24px var(--gutter); }
 .hits span small { display: block; color: var(--pencil); font-size: 13px; }
 .range { display: flex; align-items: center; gap: 6px; flex: none; }
 .range input { width: 84px; text-align: right; }
+
+/* ---------- Plyometric stage ---------- */
+.plyo-stage .kind { margin-top: 6px; }
+.plyo-advice { margin: 6px 0 0; font-size: 15px; }
+.plyo-advice.is-warn { color: var(--alert); font-weight: 600; }

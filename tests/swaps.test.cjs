@@ -11,10 +11,10 @@ function harness(){
  let stored=null;const nodes=new Map();
  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:'',textContent:'',className:'',value:'',hidden:false,querySelectorAll:()=>[]});return nodes.get(id);};
  const ctx=vm.createContext({console,TextEncoder,Date,URL,Blob,setTimeout:()=>0,clearTimeout:()=>{},window:{addEventListener:()=>{},scrollTo:()=>{}},document:{querySelector:node},localStorage:{getItem:()=>stored,setItem:(k,v)=>{stored=v;}},alert:()=>{},confirm:()=>true});
- for(const file of ['data.js','nutrition.js','suggest.js','stretch.js','swaps.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
+ for(const file of ['data.js','nutrition.js','plyo.js','suggest.js','stretch.js','swaps.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
  return {run:code=>vm.runInContext(code,ctx),stored:()=>JSON.parse(stored),html:()=>node('#app').innerHTML,toast:()=>node('#toast').textContent};
 }
-// Lower B is day 8 of the cycle (index 7); its first exercise is the trap-bar deadlift.
+// Lower B is day 8 of the cycle (plan day 21 on the tennis plan); its first exercise is the trap-bar deadlift.
 const LOWER_B='plus(S.start,7)',TRAP={b:'2',i:'0'};
 
 test('every planned lift and drill offers three alternatives for the same muscles',()=>{
@@ -56,7 +56,7 @@ test('a swapped exercise keeps its own history and suggestions',()=>{
  h.run(`selected=plus(S.start,21);actions.useAlt({...${JSON.stringify(TRAP)},v:'Barbell deadlift'})`);
  assert.equal(h.run('setPlan(2,0).prev'),undefined,'no barbell deadlift yet, so no suggestion from the trap bar');
  h.run(`typed.set({...${JSON.stringify(TRAP)},s:'0',k:'load'},'225');actions.effort({...${JSON.stringify(TRAP)},v:'8'})`);
- const e=h.stored().days[h.run('plus(S.start,21)')].entries['7:2:0'];
+ const e=h.stored().days[h.run('plus(S.start,21)')].entries['21:2:0'];
  assert.equal(e.as,'Barbell deadlift');assert.equal(e.sets[0].load,'225');
  // Cycle 3 suggests from the barbell, and cycle 1 still reads as the trap bar.
  h.run(`selected=plus(S.start,35)`);
@@ -91,7 +91,7 @@ test('the warm-up follows the swap, and going back to the plan or undoing restor
 test('swapping a slot already logged that day moves the entry with it, and Undo puts it back',()=>{
  const h=harness();
  h.run(`selected=${LOWER_B};typed.set({...${JSON.stringify(TRAP)},s:'0',k:'load'},'185');actions.useAlt({...${JSON.stringify(TRAP)},v:'Dumbbell deadlift'})`);
- const id=h.run(LOWER_B),e=()=>h.stored().days[id].entries['7:2:0'];
+ const id=h.run(LOWER_B),e=()=>h.stored().days[id].entries['21:2:0'];
  assert.equal(e().as,'Dumbbell deadlift');assert.equal(e().sets[0].load,'185');
  h.run('actions.undo()');
  assert.equal(e().as,undefined);assert.equal(h.stored().subs['Trap-bar deadlift'],undefined);

@@ -63,7 +63,20 @@ globalThis.AthleteSwap = (() => {
     'Lateral bound': ['Skater hop', 'Lateral line hop', 'Lateral step and stick'],
     'Pogo jump': ['Jump rope', 'Ankle hop', 'Line hop'],
     'Standing broad jump': ['Box jump', 'Squat jump', 'Hurdle hop'],
-    'Lateral shuffle and stop': ['Carioca', 'Lateral band walk', 'Ladder drill']
+    'Lateral shuffle and stop': ['Carioca', 'Lateral band walk', 'Ladder drill'],
+    // Tennis and joint-support work (plan from Dec 2026)
+    'Copenhagen plank': ['Side-lying hip adduction', 'Adductor ball squeeze', 'Cossack squat'],
+    'Hamstring slider curl': ['Nordic hamstring curl', 'Stability ball leg curl', 'Lying leg curl'],
+    'Wrist curl and reverse wrist curl': ['Band wrist flexion and extension', 'Wrist roller', 'Eccentric wrist extension'],
+    'Eccentric wrist extension': ['Wrist curl and reverse wrist curl', 'Band wrist flexion and extension', 'Forearm rotation with hammer'],
+    'Forearm rotation with hammer': ['Band forearm rotation', 'Wrist roller', 'Eccentric wrist extension'],
+    'Prone Y-T raise': ['Band Y raise', 'Band pull-apart', 'Rear-delt fly'],
+    'Single-leg balance reach': ['Single-leg reach', 'Single-leg balance on a cushion', 'Single-leg balance, eyes closed'],
+    'Split-step reaction': ['Ladder drill', 'Ankle hop', 'Jump rope'],
+    'Crossover step and recover': ['Carioca', 'Lateral shuffle and stop', 'Lateral band walk'],
+    'Deceleration run-in to stick': ['Drop squat to stick', 'Split squat', 'Reverse lunge'],
+    'Medicine ball chest pass': ['Push-up', 'Band punches', 'Incline plyo push-up'],
+    'Kettlebell swing': ['Kettlebell deadlift', 'Hip thrust', 'Cable pull-through']
   };
   const TIPS = {
     'Barbell deadlift': 'Bar over mid-foot, shins close, push the floor away. Start a little lighter than your trap-bar weight.',
