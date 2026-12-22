@@ -19,7 +19,8 @@ const intervals=[ex('Bike intervals','5 min warm-up; 6 × (30s hard / 90s easy);
 const block=(title,items,opts={})=>({title,items,...opts});
 // Blocks marked first are shown ahead of the others. Their index (and so their saved entry keys) never changes.
 const shown=p=>p.slice(2).map((b,j)=>({b,n:j+2})).sort((x,y)=>(y.b.first?1:0)-(x.b.first?1:0));
-const plan=[
+// The first plan (Dec 2026 and before). Days logged on it keep it, so history reads as it was done.
+const PLAN_V1=[
  ['Lower A','Lower-body strength',block('Lower-body strength A',E.lowerA),block('Easy cardio',cardio(20),{optional:true})],
  ['Circuit A','Muscular endurance',block('Conditioning circuit A',E.circuitA,{circuit:true}),block('Core endurance',E.core,{optional:true})],
  ['Upper A','Upper-body strength',block('Upper-body strength A',E.upperA),block('Easy cardio',cardio(25),{optional:true})],
@@ -35,6 +36,41 @@ const plan=[
  ['Aerobic','Aerobic endurance',block('Aerobic endurance',cardio(35)),block('Lower-leg resilience',E.resilience,{optional:true})],
  ['Rest','Rest day']
 ];
+/* The tennis plan: strength stays the base (lower, upper, full body each week), the fourth session is athletic
+   conditioning with staged plyometrics, and joint-support work is added for shoulders, elbows and knees. Existing
+   lifts keep their places in each block; new work is added after them. */
+const X={
+ lowerA:[...E.lowerA,ex('Hamstring slider curl','2 × 8–10','reps','Hips up, slide the heels out slowly, pull back in. Protects the knee and hamstring.'),ex('Copenhagen plank','2 × 15–20 sec/side','time','Start with the knee on the bench (short lever). Inner-thigh strength for lateral movement.')],
+ upperA:[...E.upperA,ex('Wrist curl and reverse wrist curl','2 × 15 each','load','Light dumbbell, slow on the way down. Builds elbow tolerance for tennis.'),ex('Prone Y-T raise','2 × 8 each','reps','Face down on an incline bench, thumbs up; squeeze the shoulder blades. Light or no weight.')],
+ full:[...E.full,ex('Single-leg balance reach','2 × 5/leg','reps','Reach the free foot forward, to the side and back; knee tracks over the toes.'),ex('Forearm rotation with hammer','2 × 12/side','load','Hold a hammer or dumbbell at one end; rotate palm up to palm down slowly.')],
+ lowerB:[...E.lowerB,ex('Hamstring slider curl','2 × 8–10','reps'),ex('Copenhagen plank','2 × 15–20 sec/side','time')],
+ upperB:[...E.upperB,ex('Eccentric wrist extension','2 × 15','load','Lift with both hands, lower slowly with one. The standard loading for tennis elbow.'),ex('Prone Y-T raise','2 × 8 each','reps')],
+ primer:[ex('Rotational medicine ball throw','3 × 6/side','load'),ex('Medicine ball chest pass','3 × 6','load','Explosive push from the chest into a wall; catch and reset.'),ex('Kettlebell swing','3 × 10','load','Hinge, snap the hips; the bell floats to chest height.')],
+ athleticA:[ex('Lateral shuffle and stop','4 × 10 sec','time','Stay low; stop on the outside foot, knee over toes.'),ex('Split-step reaction','4 × 5 reactions','reps','Small hop as a timer beeps or a partner points, then two quick steps that way.'),ex('Deceleration run-in to stick','3 × 4','reps','Jog 5 steps, stop within 2–3 steps in an athletic stance, hold 2 sec.'),ex('Rotational medicine ball throw','3 × 6/side','load'),ex('Bike intervals','5 min warm-up; 6 × (30s hard / 90s easy); 5 min cool-down','interval','Peak 7–8/10. Skip after hard tennis the day before.')],
+ athleticB:[ex('Crossover step and recover','4 × 5/side','reps','Cross over to chase a wide ball, plant, push back to the middle.'),ex('Split-step reaction','4 × 5 reactions','reps'),ex('Deceleration run-in to stick','3 × 4','reps'),ex('Medicine ball chest pass','3 × 6','load'),ex('Easy aerobic session','20 min · conversational effort','cardio','Bike or elliptical. Low impact.')]
+};
+// Two slots whose drill comes from the plyometric stage (plyo.js), so the block grows with you.
+const plyoSlot=n=>({name:`Plyometric drill ${n}`,target:'',kind:'reps',tip:'',plyo:n});
+const plyo=()=>block('Plyometrics',[plyoSlot(1),plyoSlot(2)],{optional:true,impact:true,first:true,plyo:true});
+const PLAN_V2=[
+ ['Lower A','Lower-body strength',block('Lower-body strength A',X.lowerA),block('Easy cardio',cardio(20),{optional:true})],
+ ['Athletic A','Court conditioning',block('Athletic conditioning A',X.athleticA),plyo()],
+ ['Upper A','Upper-body strength',block('Upper-body strength A',X.upperA),block('Easy cardio',cardio(25),{optional:true})],
+ ['Recovery','Recovery & mobility',block('Mobility / easy walk',E.mobility,{mobility:true})],
+ ['Full body','Strength & intervals',block('Full-body strength',X.full),block('Cardio intervals',intervals,{optional:true,hard:true})],
+ ['Aerobic','Aerobic endurance',block('Aerobic endurance',cardio(30)),block('Lower-leg resilience',E.resilience,{optional:true})],
+ ['Rest','Rest day'],
+ ['Lower B','Lower-body strength',block('Lower-body strength B',X.lowerB),block('Power primer — before lifting',X.primer,{optional:true,first:true})],
+ ['Athletic B','Court conditioning',block('Athletic conditioning B',X.athleticB),plyo()],
+ ['Upper B','Strength & endurance',block('Upper-body strength B',X.upperB),block('Conditioning circuit B',E.circuitB,{circuit:true,optional:true})],
+ ['Recovery','Recovery & mobility',block('Mobility / easy walk',E.mobility,{mobility:true})],
+ ['Full body','Strength & intervals',block('Full-body strength',X.full),block('Cardio intervals',intervals,{optional:true,hard:true})],
+ ['Aerobic','Aerobic endurance',block('Aerobic endurance',cardio(35)),block('Lower-leg resilience',E.resilience,{optional:true})],
+ ['Rest','Rest day']
+];
+// Plan days 0–13 are the first plan, 14–27 the tennis plan. Entry keys carry the day, so each log keeps its plan.
+const V2=14;
+const plan=[...PLAN_V1,...PLAN_V2];
 const tests=[['Plank','sec',120],['Wall sit','sec',120],['Strict push-ups','reps',40],['Strict pull-ups','reps',12],['Side plank','sec/side',60],['Single-leg calf raises','reps/leg',30],['Continuous easy cardio','min',60],['Single-leg balance','sec/leg',60],['Farmer carry','sec at 25% bodyweight per hand',60]];
 const runLevels=['1 min run / 2 min walk × 6','2 min run / 2 min walk × 6','3 min run / 1 min walk × 6','5 min run / 1 min walk × 5','10 min run / 1 min walk × 3','20–30 min easy continuous','40–60 min easy continuous'];
 
@@ -49,7 +85,7 @@ const fmtShort=s=>fmt(s,{month:'short',day:'numeric'});
 const monday=s=>plus(s,-((date(s).getDay()+6)%7));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=s=>String(s).replace(/[^\w:-]/g,'_');
-const SHORT={'Lower A':'Lower','Lower B':'Lower','Upper A':'Upper','Upper B':'Upper','Circuit A':'Circuit','Full body':'Full',Recovery:'Easy',Aerobic:'Cardio',Rest:'Rest'};
+const SHORT={'Athletic A':'Court','Athletic B':'Court','Lower A':'Lower','Lower B':'Lower','Upper A':'Upper','Upper B':'Upper','Circuit A':'Circuit','Full body':'Full',Recovery:'Easy',Aerobic:'Cardio',Rest:'Rest'};
 
 /* ---------- Storage: one journal, never silently overwritten ---------- */
 const KEY='everyday-athlete-v1';
@@ -102,22 +138,64 @@ const BLANK=Object.freeze({entries:{},notes:'',sport:'',sportMin:'',sportEffort:
 const peek=(s=selected)=>S.days[s]??BLANK;
 function dayLog(s=selected){return S.days[s]??(S.days[s]={entries:{},notes:'',sport:'',sportMin:'',sportEffort:'',shin:'',knee:'',next:'',skipped:{},rounds:{}})}
 function tidy(s=selected){if(S.days[s]&&!AthleteData.hasLog(S.days[s]))delete S.days[s]}
-function baseIdx(s){return ((diff(s,S.start)%14)+14)%14}
+function baseIdx(s){return ((diff(s,S.start)%14)+14)%14+(s>=S.planV2?V2:0)}
 function idx(s){return S.swaps[s]??baseIdx(s)}
 function session(s){return plan[idx(s)]}
 function key(b,i){return `${idx(selected)}:${b}:${i}`}
+// A custom target for a slot. On the tennis plan, a target set for the same exercise in the same slot of
+// the first plan carries over until it is changed.
+function tgt(k){
+  if(S.targets[k]!=null)return S.targets[k];
+  const [p,b,i]=k.split(':').map(Number);if(p<V2)return undefined;
+  const old=`${p-V2}:${b}:${i}`;
+  return S.targets[old]!=null&&plan[p-V2]?.[b]?.items?.[i]?.name===plan[p]?.[b]?.items?.[i]?.name?S.targets[old]:undefined;
+}
+// Back to the plan's target, also when a carried-over one from the first plan would show instead.
+function clearTarget(k,def){delete S.targets[k];if(tgt(k)!=null&&tgt(k)!==def)S.targets[k]=def}
 function getEntry(b,i){return peek().entries[key(b,i)]??{}}
 /* ---------- Exercise swaps: a logged entry keeps the name it was done as ---------- */
 // The exercise in a slot on a day: what its logged entry says it was, else the swap in place now.
 function item(s,b,i){
   const base=session(s)[b]?.items?.[i];if(!base)return base;
   const e=peek(s).entries[`${idx(s)}:${b}:${i}`];
+  if(base.plyo)return plyoDrill(base,e?.as);
   return AthleteSwap.resolve(base,e?e.as:S.subs[base.name]);
+}
+/* ---------- Plyometrics: a stage at a time, moved by how shins, knees and the next morning respond ---------- */
+// A plyometric slot is the current stage's drill, or the drill a logged entry was done as.
+function plyoDrill(base,as){
+  const all=AthletePlyo.STAGES.flatMap(st=>st.drills);
+  const d=(as&&all.find(x=>x.name===as))||AthletePlyo.STAGES[S.plyoStage].drills[base.plyo-1];
+  return {...base,...d,plyo:base.plyo};
+}
+// Impact work is off when the switch is off, or paused while a recent body check shows symptoms.
+const impactPaused=(s=selected)=>AthletePlyo.paused(S.days,s);
+const isLocked=(b,s=selected)=>!!b.impact&&(!S.impact||impactPaused(s));
+// Day logs of past plyometric sessions (a plyometric drill ticked), newest first.
+function plyoSessions(before=today()){
+  return Object.keys(S.days).filter(d=>d<=before).sort().reverse().map(d=>S.days[d])
+    .filter(l=>Object.entries(l.entries||{}).some(([k,e])=>e.done&&exItem(k,e)?.plyo));
+}
+function plyoView(){
+  const stage=S.plyoStage,st=AthletePlyo.STAGES[stage],a=AthletePlyo.advice(plyoSessions(),stage);
+  const next=AthletePlyo.STAGES[stage+1],prev=AthletePlyo.STAGES[stage-1];
+  const say={
+    up:`Your last two sessions were symptom-free with a normal next morning. Ready for stage ${stage+2}: ${next?.title.toLowerCase()}.`,
+    down:`Symptoms went up after the last session. Go back to stage ${stage}: ${prev?.title.toLowerCase()}.`,
+    hold:{start:'Log shins, knees and the morning after each session (Body check, below). Two clean sessions unlock the next stage.',
+      worse:'Symptoms went up after the last session. Stay at this stage and keep it easy until they settle.',
+      unchecked:'Fill in the body check for your sessions. A stage moves up only after two clean ones in a row.',
+      once:'One clean session so far. One more and the next stage opens.',
+      top:'Top stage. Keep quality high; drop back a stage after a symptom flare.'}[a.why]
+  }[a.move];
+  const go=a.move==='up'?stage+1:a.move==='down'?stage-1:null;
+  return `<div class="plyo-stage"><p class="kind">Stage ${stage+1} of ${AthletePlyo.STAGES.length}: ${esc(st.title)}</p>
+    <p class="plyo-advice${a.move==='down'?' is-warn':''}">${esc(say)}${go!=null?` <button type="button" class="link" data-act="plyoStage" data-v="${go}" data-fid="plyoGo">Move to stage ${go+1}</button>`:''}</p></div>`;
 }
 // The entry for a slot today, created on first write and stamped with a swapped exercise's name.
 function entryAt(b,i){
   const l=dayLog(),id=key(b,i);
-  if(!l.entries[id]){const it=item(selected,b,i);l.entries[id]=it.swappedFrom?{as:it.name}:{}}
+  if(!l.entries[id]){const it=item(selected,b,i);l.entries[id]=it.swappedFrom||it.plyo?{as:it.name}:{}}
   return l.entries[id];
 }
 // Swap the exercise in a slot from the selected day on, everywhere the plan has it. An entry already
@@ -146,7 +224,7 @@ const blankEntry=e=>!e.done&&!e.load&&!e.actual&&!e.effort&&!e.note&&!e.reps&&!e
 // last time, else the target ("3 × 6–8" → 3 × 6). Circuits default to the day's rounds.
 function setPlan(b,i){
   const blk=session(selected)[b],ex=item(selected,b,i),k=key(b,i),a=getEntry(b,i),prev=lastRecord(ex,k);
-  const t=AthleteSuggest.parseTarget(S.targets[k]??ex.target);
+  const t=AthleteSuggest.parseTarget(tgt(k)??ex.target);
   const before=AthleteSuggest.setsOf(prev,S.unit,t.reps);
   const sets=a.sets?.length||(blk.circuit?peek().rounds?.[b]||2:0)||prev?.sets?.length||before.length||t.sets;
   const reps=Number(a.reps)||Number(prev?.reps)||before[0]?.r||t.reps;
@@ -180,7 +258,7 @@ function field(k,v,s=selected){dayLog(s)[k]=v;tidy(s);save()}
 function count(s){
   const l=S.days[s],p=session(s);let total=0,done=0,req=0,reqDone=0;
   for(let b=2;b<p.length;b++){
-    if(l?.skipped?.[b]||(p[b].impact&&!S.impact))continue;
+    if(l?.skipped?.[b]||isLocked(p[b],s))continue;
     p[b].items.forEach((_,i)=>{
       const hit=!!l?.entries?.[`${idx(s)}:${b}:${i}`]?.done;
       total++;if(hit)done++;
@@ -196,7 +274,7 @@ function dayState(s){
   return {...c,state,pct:c.req?Math.round(100*c.reqDone/c.req):0};
 }
 // The exercise an entry was logged as: the plan's, or the swap it was done in place of.
-function exItem(k,e){const [p,b,i]=k.split(':').map(Number),it=plan[p]?.[b]?.items?.[i];return e?.as?AthleteSwap.resolve(it,e.as):it}
+function exItem(k,e){const [p,b,i]=k.split(':').map(Number),it=plan[p]?.[b]?.items?.[i];return it?.plyo?plyoDrill(it,e?.as):e?.as?AthleteSwap.resolve(it,e.as):it}
 function exName(k,e){return exItem(k,e)?.name}
 const useful=e=>!!e&&!!(e.load||e.actual||e.effort||e.sets?.some(x=>x.load||x.reps));
 // Most recent earlier record of this exercise (same name and kind), wherever in the plan it was done.
@@ -291,7 +369,7 @@ function todayView(){
     <h1>${esc(p[1])}</h1>
     <div class="hero-line">
       ${st.total?mark(st,24):''}
-      <p class="hero-status" aria-live="polite"><strong>${esc(status)}</strong>${st.total?` <span>${n>=0?`Day ${idx(selected)+1} of 14`:'Before your start date'}</span>`:''}</p>
+      <p class="hero-status" aria-live="polite"><strong>${esc(status)}</strong>${st.total?` <span>${n>=0?`Day ${idx(selected)%14+1} of 14`:'Before your start date'}</span>`:''}</p>
       ${away?'<button type="button" class="link" data-act="today" data-fid="today">Back to today</button>':''}
     </div>
   </section>
@@ -306,7 +384,7 @@ function todayView(){
 function routineFor(s=selected){
   const p=session(s),l=peek(s);
   const blocks=p.slice(2).map((b,j)=>({...b,items:b.items.map((_,i)=>item(s,j+2,i))}));
-  return AthleteStretch.routine(blocks.filter((b,j)=>!l.skipped?.[j+2]&&!(b.impact&&!S.impact)));
+  return AthleteStretch.routine(blocks.filter((b,j)=>!l.skipped?.[j+2]&&!isLocked(b,s)));
 }
 const ROUTINE={warm:['Warm-up','Before you start'],cool:['Cooldown','When you finish']};
 function routineView(r,l){
@@ -329,17 +407,19 @@ function routineView(r,l){
   </section>`;
 }
 function blockView(b,j,l){
-  const skipped=!!l.skipped?.[j],locked=b.impact&&!S.impact;
+  const skipped=!!l.skipped?.[j],locked=isLocked(b);
   const kind=[b.optional?'Optional':'Main session',b.circuit&&'circuit',b.hard&&'hard effort',b.impact&&'impact'].filter(Boolean).join(' · ');
   const echo=j===2&&b.title===session(selected)[1];
   const head=`<div class="block-head"><div><h2${echo?' class="sr-only"':''}>${esc(b.title)}</h2><p class="kind">${esc(kind)}</p></div>${locked?'':`<button type="button" class="link" data-act="skip" data-b="${j}" data-fid="skip:${j}" aria-label="${skipped?'Restore':'Skip'} ${esc(b.title)}">${skipped?'Restore':'Skip'}</button>`}</div>`;
-  if(locked)return `<section class="block is-off">${head}<p class="lockline">${icon('lock')}<span>Impact drills are locked. Stay with low-impact cardio until symptoms have settled and recurring pressure has been assessed. <button type="button" class="link" data-act="go" data-tab="settings">Unlock in Settings</button></span></p></section>`;
+  if(locked)return `<section class="block is-off">${head}<p class="lockline">${icon('lock')}<span>${S.impact
+    ?'Impact work is paused: a body check in the last 3 days shows shin or knee symptoms getting worse, or a worse next morning. It reopens once a check shows them settled.'
+    :'Impact drills are locked. Stay with low-impact cardio until symptoms have settled and recurring pressure has been assessed. <button type="button" class="link" data-act="go" data-tab="settings">Unlock in Settings</button>'}</span></p></section>`;
   if(skipped)return `<section class="block is-off">${head}<p class="quiet">Skipped or swapped for something else.</p></section>`;
   const rounds=b.circuit?`<div class="rounds"><span class="label" id="rounds-${j}">Rounds</span>${seg('rounds',j,[[1],[2],[3],[4]],l.rounds?.[j]||2,'Rounds')}<p class="quiet">Rest 20–40 s between moves, 90–120 s between rounds.</p></div>`:'';
-  return `<section class="block">${head}${rounds}<ul class="exlist">${b.items.map((_,i)=>exerciseView(item(selected,j,i),j,i)).join('')}</ul></section>`;
+  return `<section class="block">${head}${b.plyo?plyoView():''}${rounds}<ul class="exlist">${b.items.map((_,i)=>exerciseView(item(selected,j,i),j,i)).join('')}</ul></section>`;
 }
 function exerciseView(e,b,i){
-  const a=getEntry(b,i),k=key(b,i),id=`${b}:${i}`,open=openEx===id,target=S.targets[k]??e.target;
+  const a=getEntry(b,i),k=key(b,i),id=`${b}:${i}`,open=openEx===id,target=tgt(k)??e.target;
   const prev=lastRecord(e,k),mine=summary(a),was=prev?summary(prev):'';
   const sub=mine?`<span class="ex-logged">${esc(mine)}</span>`:was?`<span class="ex-last">Last time ${esc(was)}</span>`:'';
   return `<li class="ex${a.done?' is-done':''}${open?' is-open':''}${justDone===id?' just':''}">
@@ -355,7 +435,7 @@ function exerciseView(e,b,i){
 function logger(e,b,i,a,k,target,prev,was){
   const id=`${b}:${i}`,ds=`data-b="${b}" data-i="${i}"`;
   const actual={load:'Sets × reps',time:'Seconds held',cardio:'Minutes',interval:'Intervals done'}[e.kind]||'Reps done';
-  const custom=S.targets[k]!=null&&S.targets[k]!==e.target;
+  const custom=tgt(k)!=null&&tgt(k)!==e.target;
   return `<div class="ex-log">
     ${swapView(e,b,i)}
     ${e.tip?`<p class="tip">${esc(e.tip)}</p>`:''}
@@ -500,12 +580,17 @@ function planView(){
   <section class="block">
     <div class="block-head"><div><h2>Return to running</h2><p class="kind">Only once symptoms have settled and recurring pressure has been assessed. Move up after several symptom-free sessions and next mornings.</p></div></div>
     <div role="group" aria-label="Running level"><ol class="ladder">${runLevels.map((x,i)=>`<li><button type="button" data-act="runLevel" data-v="${i}" data-fid="run:${i}" aria-pressed="${S.runLevel===i}" class="${i<S.runLevel?'is-past':''}"><span class="rung">${i+1}</span><span>${esc(x)}</span></button></li>`).join('')}</ol></div>
+  </section>
+  <section class="block">
+    <div class="block-head"><div><h2>Plyometric stages</h2><p class="kind">Used in the Plyometrics block on athletic days. Today suggests when to move up or back; you can also set it here.</p></div></div>
+    <div role="group" aria-label="Plyometric stage"><ol class="ladder">${AthletePlyo.STAGES.map((x,i)=>`<li><button type="button" data-act="plyoStage" data-v="${i}" data-fid="plyo:${i}" aria-pressed="${S.plyoStage===i}" class="${i<S.plyoStage?'is-past':''}"><span class="rung">${i+1}</span><span>${esc(x.title)}: ${esc(x.drills.map(d=>d.name.toLowerCase()).join(', '))}</span></button></li>`).join('')}</ol></div>
   </section>`;
 }
 function swap(a,b){
   if(!a||!b||a===b)return false;
   try{AthleteData.date(a);AthleteData.date(b)}catch{toast('Choose a valid date');return false}
   if([S.days[a],S.days[b]].some(AthleteData.hasLog)){toast('Days with notes or logs stay put, to protect your history.');return false}
+  if((a<S.planV2)!==(b<S.planV2)){toast('Days on either side of the plan change can’t be swapped.');return false}
   const before=[S.swaps[a],S.swaps[b]],x=idx(a),y=idx(b);
   const put=(s,v)=>{if(v==null||v===baseIdx(s))delete S.swaps[s];else S.swaps[s]=v};
   put(a,y);put(b,x);swapFrom=null;save();render();
@@ -555,6 +640,7 @@ function progressView(){
   <div class="pagehead"><h1>Progress</h1></div>
   <p class="tally"><b>${trained}<small>/${planned}</small></b> days trained this week</p>
   <p class="quiet">${ds.length} ${ds.length===1?'day':'days'} and ${completed} ${completed===1?'exercise':'exercises'} logged in all.</p>
+  ${jointsView(now)}
   ${proteinView(now)}
   <section class="block">
     <div class="block-head"><div><h2>Last four weeks</h2><p class="kind">Fuller squares mean more of the day’s main work done</p></div></div>
@@ -585,7 +671,18 @@ function progressView(){
       return `<li><button type="button" class="hist" data-act="day" data-s="${d}" data-fid="hist:${d}"><span class="hist-top"><span class="hist-date">${esc(fmt(d))}</span><span class="hist-count">${c.total?`${c.done}/${c.total}`:''}</span></span><span class="hist-title">${esc(session(d)[1])}${l.sport?` <span class="hist-extra">+ ${esc(l.sport==='Both'?'tennis & pickleball':l.sport.toLowerCase())}${l.sportMin?` ${esc(l.sportMin)} min`:''}</span>`:''}</span>${l.notes?`<span class="hist-notes">${esc(l.notes)}</span>`:''}${flags.length?`<span class="hist-flags">${esc(flags.join(' · '))}</span>`:''}</button></li>`;
     }).join('')}</ul>`:'<p class="empty">Days you log will collect here, newest first.</p>'}
   </section>
-  <details class="fold"><summary>How to progress</summary><p>Change one thing at a time, and only when recovery is good.</p><ul class="plain"><li><strong>Strength.</strong> When every set reaches the top of the range twice with 2–3 reps in reserve, add 2.5–5% weight.</li><li><strong>Suggested weights.</strong> Each set starts from the same set last time. Effort 8 (about 2 reps left) holds the weight; each point easier adds about 2.5%, each point harder takes about 2.5% off. Each extra rep per set takes off about 2.5%, each rep fewer adds it. Timed carries move one step for an easy (6 or less) or very hard (9–10) effort. Rounded to 5 lb or 2.5 kg, and always yours to change.</li><li><strong>Endurance.</strong> Add 5–10 seconds or a few reps; later add a round.</li><li><strong>Easy cardio.</strong> Add about 5 minutes when it’s well tolerated; keep it conversational.</li><li><strong>Intervals.</strong> Add one round before pushing output.</li><li><strong>Power.</strong> Stop when quality drops; don’t chase exhaustion.</li></ul></details>`;
+  <details class="fold"><summary>How to progress</summary><p>The goal is a well-conditioned, resilient body that moves well for tennis. Count it as progress when conditioning improves, movement looks cleaner, you tolerate more court time, and shoulders, elbows and knees feel normal the next morning, not only when weights go up. Change one thing at a time, and only when recovery is good.</p><ul class="plain"><li><strong>Plyometrics.</strong> Four stages: landing mechanics, low hops, lateral bounds to a stick, then repeated and reactive work. Move up after two sessions in a row with no shin or knee symptoms and a normal next morning. If symptoms rise, hold or go back a stage. Impact work pauses while symptoms are present.</li><li><strong>Tennis.</strong> A hard session on court replaces intervals or a hard circuit that week. Don’t stack hard court time, plyometrics and heavy lower-body work without a recovery day between. Missed days just continue the cycle; never catch up by doubling sessions.</li><li><strong>Strength.</strong> When every set reaches the top of the range twice with 2–3 reps in reserve, add 2.5–5% weight.</li><li><strong>Suggested weights.</strong> Each set starts from the same set last time. Effort 8 (about 2 reps left) holds the weight; each point easier adds about 2.5%, each point harder takes about 2.5% off. Each extra rep per set takes off about 2.5%, each rep fewer adds it. Timed carries move one step for an easy (6 or less) or very hard (9–10) effort. Rounded to 5 lb or 2.5 kg, and always yours to change.</li><li><strong>Endurance.</strong> Add 5–10 seconds or a few reps; later add a round.</li><li><strong>Easy cardio.</strong> Add about 5 minutes when it’s well tolerated; keep it conversational.</li><li><strong>Intervals.</strong> Add one round before pushing output.</li><li><strong>Power.</strong> Stop when quality drops; don’t chase exhaustion.</li></ul></details>`;
+}
+// Success on the tennis plan is how joints answer the next morning, not only heavier lifts.
+function jointsView(now){
+  const days=Array.from({length:14},(_,i)=>plus(now,i-13)).map(d=>S.days[d]).filter(l=>l?.next);
+  const n=v=>days.filter(l=>l.next===v).length,ok=n('Normal')+n('Sore but improving'),worse=n('Symptoms persist / worsen');
+  const stage=AthletePlyo.STAGES[S.plyoStage];
+  return `<section class="block">
+    <div class="block-head"><div><h2>The morning after</h2><p class="kind">Last 14 days. Fewer worse mornings is progress, as much as heavier weights.</p></div></div>
+    ${days.length?`<ul class="hits"><li><b>${ok}<small>/${days.length}</small></b><span>normal or improving<small>${n('Sore but improving')} sore but improving</small></span></li><li><b>${worse}</b><span>worse<small>${worse?'Hold or step back impact work':'None'}</small></span></li></ul>`:'<p class="empty">Answer “How did you feel this morning?” on Today and it collects here.</p>'}
+    <p class="quiet">Plyometrics: stage ${S.plyoStage+1}, ${esc(stage.title.toLowerCase())}.</p>
+  </section>`;
 }
 function proteinView(now){
   const min=S.foodTargets.proteinMin;
@@ -638,7 +735,7 @@ function changeStart(v){
   if(!v)return;
   try{AthleteData.date(v)}catch{toast('Choose a valid date');render();return}
   if(Object.values(S.days).some(AthleteData.hasLog)){toast('Start date is fixed once training is logged. Swap days in Plan instead.');render();return}
-  S.start=v;S.swaps={};save();render();
+  S.start=v;S.planV2=v;S.swaps={};save();render();
 }
 function downloadFile(content,name) {
   const blob=new Blob([content],{type:'application/json'});
@@ -731,7 +828,7 @@ const actions={
     } else if(prev.actual)setEntry(b,i,'actual',prev.actual);
     render();
   },
-  resetTarget:d=>{delete S.targets[d.key];save();render();toast('Target back to the plan’s default')},
+  resetTarget:d=>{clearTarget(d.key,exItem(d.key)?.target);save();render();toast('Target back to the plan’s default')},
   skip:d=>{
     const b=+d.b,s=selected,flip=()=>{const l=dayLog(s);if(l.skipped[b])delete l.skipped[b];else l.skipped[b]=true;tidy(s);save();render()};
     const skipping=!peek(s).skipped?.[b];flip();
@@ -754,6 +851,7 @@ const actions={
   swapCancel:()=>{swapFrom=null;render()},
   cycle:d=>{planOffset+=Number(d.n);render()},
   runLevel:d=>{S.runLevel=Number(d.v);save();render()},
+  plyoStage:d=>{const was=S.plyoStage,v=Math.max(0,Math.min(AthletePlyo.STAGES.length-1,Number(d.v)));S.plyoStage=v;save();render();toast(`Plyometrics: stage ${v+1}`,()=>{S.plyoStage=was;save();render()})},
   addBench,
   quickFood:d=>quickFood(d.id),
   delBench:d=>delBench(+d.n),
@@ -780,9 +878,9 @@ const typed={
 const changed={
   target:(d,v,el)=>{
     const def=d.def??exItem(d.key)?.target??'',val=v.trim();
-    if(!val||val===def)delete S.targets[d.key];else S.targets[d.key]=val;
+    if(!val||val===def)clearTarget(d.key,def);else S.targets[d.key]=val;
     save();
-    const shown=S.targets[d.key]??def,row=el.closest?.('.ex');
+    const shown=tgt(d.key)??def,row=el.closest?.('.ex');
     if(row){row.querySelector('.ex-target').textContent=shown;if(el.value!==shown)el.value=shown}
     toast(val&&val!==def?'Target updated from here on':'Target back to the plan’s default');
   },

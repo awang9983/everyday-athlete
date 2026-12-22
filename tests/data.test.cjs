@@ -12,7 +12,7 @@ function harness(initial,failWrites=false){
   const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:'',textContent:'',className:'',value:'',hidden:false,querySelectorAll:()=>[]});return nodes.get(id);};
   const alerts=[];
   const ctx=vm.createContext({console,TextEncoder,Date,URL,Blob,setTimeout:()=>0,clearTimeout:()=>{},window:{addEventListener:()=>{},scrollTo:()=>{}},document:{querySelector:node},localStorage:{getItem:()=>stored,setItem:(k,v)=>{if(failWrites)throw Object.assign(new Error('full'),{name:'QuotaExceededError'});stored=v;}},alert:m=>alerts.push(m),confirm:()=>true});
-  for(const file of ['data.js','nutrition.js','suggest.js','stretch.js','swaps.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
+  for(const file of ['data.js','nutrition.js','plyo.js','suggest.js','stretch.js','swaps.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
   return {ctx,run:code=>vm.runInContext(code,ctx),stored:()=>stored,change:v=>stored=v,nodes,alerts};
 }
 test('original v1 backups preserve notes, targets, dates, sport and benchmark entries',()=>{
@@ -68,23 +68,23 @@ test('malformed import is atomic; valid import resets selection and replaces jou
 });
 test('all 14 plan days render with labels, rest days, optional sessions and impact gates',()=>{
  const h=harness();for(let i=0;i<14;i++) {h.run(`selected=plus(S.start,${i});render()`);assert.match(h.nodes.get('#app').innerHTML,/Everyday Athlete/);}
- h.run('selected=plus(S.start,7);render()');assert.match(h.nodes.get('#app').innerHTML,/Impact drills are locked/);
+ h.run('selected=plus(S.start,1);render()');assert.match(h.nodes.get('#app').innerHTML,/Impact drills are locked/);
  h.run("go('plan')");assert.match(h.nodes.get('#app').innerHTML,/swap two days around/);
  h.run("go('progress')");assert.match(h.nodes.get('#app').innerHTML,/<h2>History<\/h2>/);
  h.run("go('settings')");assert.match(h.nodes.get('#app').innerHTML,/Export backup/);
 });
 test('swaps preserve both sessions and refuse dates with journal-only notes',()=>{
- const h=harness();h.run("selected=S.start;swap(selected,plus(selected,1))");assert.equal(h.run('idx(selected)'),1);assert.equal(h.run('idx(plus(selected,1))'),0);
- h.run("field('notes','Example');swap(selected,plus(selected,2))");assert.equal(h.run('idx(selected)'),1);assert.match(h.nodes.get('#toast').textContent,/notes or logs/);
+ const h=harness();h.run("selected=S.start;swap(selected,plus(selected,1))");assert.equal(h.run('idx(selected)'),15);assert.equal(h.run('idx(plus(selected,1))'),14);
+ h.run("field('notes','Example');swap(selected,plus(selected,2))");assert.equal(h.run('idx(selected)'),15);assert.match(h.nodes.get('#toast').textContent,/notes or logs/);
  const start=h.run('S.start');h.run("changeStart('2026-01-01')");assert.equal(h.run('S.start'),start);
 });
 test('cycle dates stay correct across DST and year boundaries',()=>{
- const h=harness();assert.equal(h.run("diff('2026-03-09','2026-03-07')"),2);assert.equal(h.run("plus('2026-12-31',1)"),'2027-01-01');assert.equal(h.run('baseIdx(plus(S.start,14))'),0);
+ const h=harness();assert.equal(h.run("diff('2026-03-09','2026-03-07')"),2);assert.equal(h.run("plus('2026-12-31',1)"),'2027-01-01');assert.equal(h.run('baseIdx(plus(S.start,14))'),14);
 });
 
 test('a swap can be undone and leaves no residue in the journal',()=>{
- const h=harness();h.run("swap(S.start,plus(S.start,1))");assert.equal(h.run('idx(S.start)'),1);
- h.run('toast.undo()');assert.equal(h.run('idx(S.start)'),0);assert.deepEqual(JSON.parse(h.stored()).swaps,{});
+ const h=harness();h.run("swap(S.start,plus(S.start,1))");assert.equal(h.run('idx(S.start)'),15);
+ h.run('toast.undo()');assert.equal(h.run('idx(S.start)'),14);assert.deepEqual(JSON.parse(h.stored()).swaps,{});
 });
 test('ticking then unticking, or viewing a day, does not leave it stuck as logged',()=>{
  const h=harness();h.run("selected=S.start;setEntry(2,0,'done',true)");assert.equal(Object.keys(JSON.parse(h.stored()).days).length,1);
@@ -94,8 +94,8 @@ test('ticking then unticking, or viewing a day, does not leave it stuck as logge
  assert.equal(D.hasLog({entries:{'0:2:0':{done:false,unit:'lb'}},skipped:{},rounds:{}}),false);
 });
 test('optional work never blocks a day from counting as done',()=>{
- const h=harness();h.run("selected=S.start;for(let i=0;i<6;i++)setEntry(2,i,'done',true)");
- assert.equal(h.run('dayState(S.start).state'),'done');assert.equal(h.run('count(S.start).total'),7);
+ const h=harness();h.run("selected=S.start;for(let i=0;i<8;i++)setEntry(2,i,'done',true)");
+ assert.equal(h.run('dayState(S.start).state'),'done');assert.equal(h.run('count(S.start).total'),9);
  h.run("go('today')");assert.match(h.nodes.get('#app').innerHTML,/Nice work/);
 });
 test('last time follows the exercise across plan days and converts units',()=>{
@@ -109,7 +109,7 @@ test('every value the interface writes survives validation on reload',()=>{
  h.run("selected=S.start;actions.pick({k:'sport',v:'Tennis'});actions.pick({k:'sportEffort',v:'Hard'});actions.pick({k:'shin',v:'Mild / stable'});actions.pick({k:'next',v:'Sore but improving'});actions.effort({b:'2',i:'0',v:'7'});actions.step({b:'2',i:'0',n:'1'});actions.skip({b:'3'});actions.runLevel({v:'2'});actions.impact();addBench()");
  h.run("selected=plus(S.start,1);actions.rounds({k:'2',v:'3'})");
  const saved=JSON.parse(h.stored());assert.deepEqual(D.normalize(saved),saved);
- assert.equal(saved.days[saved.start].entries['0:2:0'].load,'5');assert.equal(saved.days[h.run('plus(S.start,1)')].rounds['2'],3);
+ assert.equal(saved.days[saved.start].entries['14:2:0'].load,'5');assert.equal(saved.days[h.run('plus(S.start,1)')].rounds['2'],3);
  h.run("selected=S.start;actions.pick({k:'sport',v:'Tennis'})");assert.equal(JSON.parse(h.stored()).days[saved.start].sportEffort,'');
 });
 test('undoing a skip changes only the day it was made on',()=>{
@@ -119,10 +119,11 @@ test('undoing a skip changes only the day it was made on',()=>{
 });
 test('a swap cannot be undone once either day has been logged',()=>{
  const h=harness();h.run("swap(S.start,plus(S.start,1));selected=S.start;setEntry(2,0,'done',true)");
- h.run('toast.undo()');assert.equal(h.run('idx(S.start)'),1);assert.match(h.nodes.get('#toast').textContent,/logged since/);
+ h.run('toast.undo()');assert.equal(h.run('idx(S.start)'),15);assert.match(h.nodes.get('#toast').textContent,/logged since/);
 });
 test('"use again" never copies a weight onto a reps-only exercise of the same name',()=>{
- const h=harness();h.run("selected=plus(S.start,7);setEntry(2,1,'load','40');setEntry(2,1,'actual','3 x 8')");
+ // The first plan has the reverse lunge as a loaded lift (Lower B) and as a reps-only circuit move (Circuit A).
+ const h=harness();h.run("S.planV2='2199-01-01';selected=plus(S.start,7);setEntry(2,1,'load','40');setEntry(2,1,'actual','3 x 8')");
  h.run("selected=plus(S.start,15);actions.copyLast({b:'2',i:'3'})");
  assert.equal(JSON.parse(h.stored()).days[h.run('plus(S.start,15)')],undefined);
  h.run("selected=plus(S.start,21);actions.copyLast({b:'2',i:'1'})");

@@ -42,14 +42,14 @@ function harness(){
  let stored=null;const nodes=new Map();
  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:'',textContent:'',className:'',value:'',hidden:false,querySelectorAll:()=>[]});return nodes.get(id);};
  const ctx=vm.createContext({console,TextEncoder,Date,URL,Blob,setTimeout:()=>0,clearTimeout:()=>{},window:{addEventListener:()=>{},scrollTo:()=>{}},document:{querySelector:node},localStorage:{getItem:()=>stored,setItem:(k,v)=>{stored=v;}},alert:()=>{},confirm:()=>true});
- for(const file of ['data.js','nutrition.js','suggest.js','stretch.js','swaps.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
+ for(const file of ['data.js','nutrition.js','plyo.js','suggest.js','stretch.js','swaps.js','app.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
  return {run:code=>vm.runInContext(code,ctx),stored:()=>JSON.parse(stored),html:()=>node('#app').innerHTML};
 }
 test('Today shows a warm-up before the sessions and a cooldown after, except on recovery and rest days',()=>{
  const h=harness();h.run("selected=S.start;go('today')");
  const html=h.html(),warm=html.indexOf('<h2>Warm-up</h2>'),cool=html.indexOf('<h2>Cooldown</h2>'),main=html.indexOf('Lower-body strength A');
  assert.ok(warm>0&&warm<main&&main<cool,'warm-up, then the workout, then the cooldown');
- h.run("openEx='cool';render()");assert.match(h.html(),/Wall calf stretch/);
+ h.run("openEx='cool';render()");assert.match(h.html(),/Lying hamstring stretch/);
  h.run("selected=plus(S.start,3);go('today')");assert.doesNotMatch(h.html(),/Warm-up/);
  h.run("selected=plus(S.start,6);go('today')");assert.doesNotMatch(h.html(),/Cooldown/);
 });

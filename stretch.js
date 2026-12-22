@@ -15,7 +15,7 @@ globalThis.AthleteStretch = (() => {
   const AREA = {
     hips: 'hips', quads: 'quads', hams: 'hamstrings', glutes: 'glutes', calves: 'calves',
     shins: 'shins', adductors: 'inner thighs', chest: 'chest', back: 'back', shoulders: 'shoulders',
-    tspine: 'upper back', core: 'core'
+    tspine: 'upper back', core: 'core', forearms: 'forearms'
   };
   // Areas each planned exercise works, by name. Unknown names simply add nothing.
   const WORKS = {
@@ -156,7 +156,36 @@ globalThis.AthleteStretch = (() => {
     'Hurdle hop': ['quads','glutes','calves'],
     'Carioca': ['adductors','calves','hips'],
     'Lateral band walk': ['glutes','adductors'],
-    'Ladder drill': ['calves','adductors']
+    'Ladder drill': ['calves','adductors'],
+    // Tennis and joint-support work, staged plyometrics and their alternatives (plan from Dec 2026)
+    'Hamstring slider curl': ['hams','glutes'],
+    'Side-lying hip adduction': ['adductors'],
+    'Adductor ball squeeze': ['adductors'],
+    'Nordic hamstring curl': ['hams'],
+    'Stability ball leg curl': ['hams','glutes'],
+    'Lying leg curl': ['hams'],
+    'Wrist curl and reverse wrist curl': ['forearms'],
+    'Eccentric wrist extension': ['forearms'],
+    'Forearm rotation with hammer': ['forearms'],
+    'Band wrist flexion and extension': ['forearms'],
+    'Wrist roller': ['forearms','shoulders'],
+    'Band forearm rotation': ['forearms'],
+    'Prone Y-T raise': ['shoulders','tspine'],
+    'Band Y raise': ['shoulders','tspine'],
+    'Single-leg balance reach': ['calves','glutes'],
+    'Split-step reaction': ['calves','adductors'],
+    'Crossover step and recover': ['adductors','hips','calves'],
+    'Deceleration run-in to stick': ['quads','glutes','hips'],
+    'Drop squat to stick': ['quads','glutes'],
+    'Medicine ball chest pass': ['chest','shoulders'],
+    'Incline plyo push-up': ['chest','shoulders'],
+    'Snap-down to stick': ['quads','calves'],
+    'Low box drop to stick': ['quads','glutes','calves'],
+    'Pogo hop': ['calves','shins'],
+    'Lateral bound to stick': ['adductors','glutes','calves'],
+    'Skater hop to stick': ['adductors','glutes','calves'],
+    'Continuous lateral bound': ['adductors','glutes','calves'],
+    'Reactive hop to cue': ['calves','shins']
   };
   const move = (name, dose, cue, areas) => ({name, dose, cue, areas});
   const PULSE = move('Easy bike, row or brisk walk', '3–5 min', 'Easy enough to talk. Just get warm.', []);
@@ -177,7 +206,8 @@ globalThis.AthleteStretch = (() => {
     move('Scapular push-up', '10 reps', 'Arms straight; let the chest sink, then push the floor away.', ['chest','shoulders']),
     move('Cat-cow', '8 slow reps', 'On hands and knees, round then arch the back.', ['back','tspine','core']),
     move('Open book', '6/side', 'Lying on your side, knees bent, open the top arm across.', ['tspine','chest']),
-    move('Dead bug', '6/side', 'Low back pressed down, slow and controlled.', ['core'])
+    move('Dead bug', '6/side', 'Low back pressed down, slow and controlled.', ['core']),
+    move('Wrist circles and finger spreads', '10 each way', 'Loosen the wrists before gripping; open and close the hands.', ['forearms'])
   ];
   const STATIC = [
     move('Half-kneeling hip flexor stretch', '30–45 s/side', 'Tuck the pelvis and squeeze the back glute.', ['hips','quads']),
@@ -191,7 +221,8 @@ globalThis.AthleteStretch = (() => {
     move('Child’s pose with side reach', '30 s/side', 'Walk both hands to one side to reach the lats.', ['back','tspine']),
     move('Cross-body shoulder stretch', '30 s/side', 'Pull the arm across below the chin.', ['shoulders']),
     move('Thread the needle', '30 s/side', 'On hands and knees, slide one arm under and rest the shoulder down.', ['tspine','shoulders']),
-    move('Sphinx', '30–45 s', 'On your forearms, let the belly sink and breathe.', ['core'])
+    move('Sphinx', '30–45 s', 'On your forearms, let the belly sink and breathe.', ['core']),
+    move('Wrist flexor and extensor stretch', '20–30 s each', 'Arm straight, gently pull the fingers back, then down.', ['forearms'])
   ];
 
   // How much each area was worked: a point per exercise that works it, half for an optional

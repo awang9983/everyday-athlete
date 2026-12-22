@@ -30,7 +30,10 @@ globalThis.AthleteData = (() => {
     if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== s || s < '1900-01-01' || s > '2199-12-31') fail();
     return s;
   };
-  const lengths = [[6,1],[8,3],[6,1],[5],[6,1],[1,5],[],[6,5],[1,3],[6,8],[5],[6,1],[1,5],[]];
+  // Items per block for each plan day: 0–13 the first plan, 14–27 the tennis plan (app.js PLAN_V1, PLAN_V2).
+  const lengths = [[6,1],[8,3],[6,1],[5],[6,1],[1,5],[],[6,5],[1,3],[6,8],[5],[6,1],[1,5],[],
+                   [8,1],[5,2],[8,1],[5],[8,1],[1,5],[],[8,3],[5,2],[8,8],[5],[8,1],[1,5],[]];
+  const V2 = 14;
   const entryKey = k => {
     if (!/^\d{1,2}:[23]:[0-7]$/.test(k)) fail();
     const [p,b,i] = k.split(':').map(Number);
@@ -41,7 +44,7 @@ globalThis.AthleteData = (() => {
   // Kept in step with nutrition.js (DEFAULTS and LIMITS); a test checks they match.
   const FOOD_DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2100});
   const FOOD_LIMITS = Object.freeze({protein: 1000, kcal: 20000});
-  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}});
+  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}, planV2: date(start), plyoStage: 0});
   // Journals from before nutrition tracking have no food fields: they get none logged and the default targets.
   function foodOf(raw, out) {
     for (const [d, f] of Object.entries(object(raw.food ?? {}))) {
@@ -98,7 +101,19 @@ globalThis.AthleteData = (() => {
       for (const [k,v] of Object.entries(object(l.rounds ?? {}))) { if (!['2','3'].includes(k)) fail(); day.rounds[k] = integer(Number(v),1,4); }
       out.days[d] = day;
     }
-    for (const [d, i] of Object.entries(object(raw.swaps))) out.swaps[date(d)] = integer(i,0,13);
+    // The tennis plan starts on planV2. Journals from before it switch the day after their last log, so
+    // every logged day keeps the plan it was done on; their later day swaps move to the matching new day.
+    const logged = Object.keys(out.days).filter(d => hasLog(out.days[d]) || Object.keys(out.days[d].entries).length).sort();
+    const migrating = !own(raw, 'planV2');
+    out.planV2 = migrating ? (logged.length ? next(logged.at(-1)) : out.start) : date(raw.planV2);
+    out.plyoStage = integer(raw.plyoStage ?? 0, 0, 3);
+    for (const [d, i] of Object.entries(object(raw.swaps))) {
+      const v = integer(i, 0, 27), late = date(d) >= out.planV2;
+      out.swaps[d] = migrating && late && v < V2 ? v + V2 : v;
+      if ((out.swaps[d] >= V2) !== late) fail();
+    }
+    for (const [d, l] of Object.entries(out.days)) for (const k of Object.keys(l.entries))
+      if ((Number(k.split(':')[0]) >= V2) !== (d >= out.planV2)) fail();
     // Exercise swaps that hold from now on: planned name → the name done in its place.
     for (const [k, v] of Object.entries(object(raw.subs ?? {}))) out.subs[text(k, 100)] = text(v, 100);
     for (const [k, v] of Object.entries(object(raw.targets))) out.targets[entryKey(k)] = text(v,1000);
@@ -132,6 +147,10 @@ globalThis.AthleteData = (() => {
   function hasLog(l) {
     return !!l && (!!l.warm || !!l.cool || !!l.notes || !!l.sport || !!l.sportMin || !!l.sportEffort || !!l.shin || !!l.knee || !!l.next ||
       Object.values(l.entries ?? {}).some(e => e.done || e.load || e.actual || e.effort || e.note || e.reps || e.sets?.length) || Object.values(l.skipped ?? {}).some(Boolean) || Object.keys(l.rounds ?? {}).length > 0);
+  }
+  function next(s) {
+    const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
   }
   return {MAX_BYTES,FOOD_DEFAULTS,FOOD_LIMITS,empty,normalize,parseBackup,backup,loadInUnit,hasLog,date};
 })();
