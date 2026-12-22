@@ -514,3 +514,10 @@ noscript main { max-width: 560px; margin: 0 auto; padding: 24px var(--gutter); }
 .menuadd .btn b { font-size: 14px; }
 .menuadd .btn span { font-size: 13px; font-weight: 500; }
 .btn:disabled { opacity: .5; }
+.eatout { margin-top: 12px; }
+.eatout .aisle { margin-top: 12px; }
+.menuadd .btn.lighter { border-color: var(--done); }
+.outrow { padding: 10px 0; }
+.outrow p { margin: 0; }
+.est { margin-left: 6px; padding: 1px 6px; border: 1px solid var(--rule); border-radius: 4px; color: var(--pencil); font-size: 12px; font-weight: 500; }
+.notice .link { font-size: inherit; padding: 0; min-height: 0; line-height: inherit; vertical-align: baseline; }

@@ -100,3 +100,41 @@ test('Kitchen tab: pick, choose, tick, start a new week with undo, log from Toda
  assert.deepEqual(h.stored().food[t],{protein:K.macros(K.byId('salmon')).protein,kcal:K.macros(K.byId('salmon')).kcal});
  assert.match(h.html(),/From this week’s menu/);
 });
+
+test('eating-out orders: each lighter order fits one meal and beats the usual on calories',()=>{
+ assert.equal(K.OUT.length,5);
+ for(const o of K.OUT){
+  assert.ok(o.swap.kcal<o.usual.kcal,o.id);
+  assert.ok(o.swap.kcal<=650,o.id);
+  assert.ok(o.swap.protein>=30,o.id);
+  assert.equal(typeof o.checked,'boolean');
+ }
+ assert.deepEqual(K.OUT.filter(o=>!o.checked).map(o=>o.id),['thai','indian']);
+ assert.equal(K.order('popeyes:swap').kcal,330);
+ assert.equal(K.order('popeyes:nope'),null);assert.equal(K.order('nowhere:usual'),null);
+});
+
+test('rest of day: snacks that still fit, best protein per calorie first',()=>{
+ const t={kcalMax:2100,proteinMin:160};
+ const r=K.rest({kcal:1900,protein:120},t);
+ assert.equal(r.kcalLeft,200);assert.equal(r.proteinLeft,40);
+ assert.ok(r.fits.every(s=>s.kcal<=200));
+ assert.equal(r.fits[0].id,'shakeSnack');
+ assert.deepEqual(K.rest({kcal:2100,protein:100},t).fits,[]);
+ assert.equal(K.rest({kcal:1000,protein:170},t).proteinLeft,0);
+});
+
+test('Today: an eating-out order logs with its place and estimate label, then the tip shows',()=>{
+ const h=harness();
+ h.run("go('today');actions.quickFood({id:'out:thai:usual'})");
+ assert.match(h.toast(),/Thai: Chicken curry with a full plate of rice \(estimate\) added/);
+ h.run("actions.quickFood({id:'out:popeyes:swap'})");
+ assert.doesNotMatch(h.toast(),/estimate/);
+ const t=h.run('today()');
+ assert.deepEqual(h.stored().food[t],{protein:35+47,kcal:1000+330});
+ assert.match(h.html(),/78 g protein to go, 770 kcal left\. Best fit: protein shake with water/);
+ h.run("actions.quickFood({id:'menu:shakeSnack'})");
+ assert.equal(h.stored().food[t].protein,35+47+24);
+ h.run("go('kitchen')");
+ assert.match(h.html(),/Eating out/);assert.match(h.html(),/estimate/);
+});
