@@ -39,7 +39,7 @@ globalThis.AthleteData = (() => {
   };
   // Nutrition lives beside the training days, not inside them, so logging food never marks a training day as logged.
   // Kept in step with nutrition.js (DEFAULTS and LIMITS); a test checks they match.
-  const FOOD_DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2000});
+  const FOOD_DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2100});
   const FOOD_LIMITS = Object.freeze({protein: 1000, kcal: 20000});
   const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}});
   // Journals from before nutrition tracking have no food fields: they get none logged and the default targets.

@@ -17,6 +17,8 @@ const E={
 const cardio=(n)=>[ex('Easy aerobic session',`${n} min · conversational effort`,'cardio','Bike, elliptical or swim initially; jogging only after return-to-impact criteria are met.')];
 const intervals=[ex('Bike intervals','5 min warm-up; 6 × (30s hard / 90s easy); 5 min cool-down','interval','Peak effort 7–8/10, not all-out. Replace with intense racket sport if applicable.')];
 const block=(title,items,opts={})=>({title,items,...opts});
+// Blocks marked first are shown ahead of the others. Their index (and so their saved entry keys) never changes.
+const shown=p=>p.slice(2).map((b,j)=>({b,n:j+2})).sort((x,y)=>(y.b.first?1:0)-(x.b.first?1:0));
 const plan=[
  ['Lower A','Lower-body strength',block('Lower-body strength A',E.lowerA),block('Easy cardio',cardio(20),{optional:true})],
  ['Circuit A','Muscular endurance',block('Conditioning circuit A',E.circuitA,{circuit:true}),block('Core endurance',E.core,{optional:true})],
@@ -25,7 +27,7 @@ const plan=[
  ['Full body','Strength & intervals',block('Full-body strength',E.full),block('Cardio intervals',intervals,{optional:true,hard:true})],
  ['Aerobic','Aerobic endurance',block('Aerobic endurance',cardio(30)),block('Lower-leg resilience',E.resilience,{optional:true})],
  ['Rest','Rest day'],
- ['Lower B','Lower-body strength',block('Lower-body strength B',E.lowerB),block('Explosiveness — before lifting',E.power,{optional:true,impact:true})],
+ ['Lower B','Lower-body strength',block('Lower-body strength B',E.lowerB),block('Explosiveness — before lifting',E.power,{optional:true,impact:true,first:true})],
  ['Aerobic','Aerobic & core',block('Aerobic endurance',cardio(25)),block('Core endurance',E.core,{optional:true})],
  ['Upper B','Strength & endurance',block('Upper-body strength B',E.upperB),block('Conditioning circuit B',E.circuitB,{circuit:true,optional:true})],
  ['Recovery','Recovery & mobility',block('Mobility / easy walk',E.mobility,{mobility:true})],
@@ -295,7 +297,7 @@ function todayView(){
   </section>
   ${fresh&&st.total?'<p class="hint">Tick an exercise when it’s done. Tap its name to log weight, reps and effort.</p>':''}
   ${routineView('warm',l)}
-  ${p.slice(2).map((b,j)=>blockView(b,j+2,l)).join('')}
+  ${shown(p).map(({b,n})=>blockView(b,n,l)).join('')}
   ${routineView('cool',l)}
   ${extras(l)}`;
 }
@@ -479,7 +481,7 @@ function planView(){
   const row=i=>{
     const s=plus(start,i),p=session(s),st=dayState(s),logged=AthleteData.hasLog(S.days[s]);
     const from=swapFrom===s,blocked=!!swapFrom&&!from&&logged;
-    const sub=blocked?'Already logged, so it stays put':from?'Tap another day to trade with':p.slice(2).map(b=>b.title).join(' + ')||'Nothing scheduled';
+    const sub=blocked?'Already logged, so it stays put':from?'Tap another day to trade with':shown(p).map(({b})=>b.title).join(' + ')||'Nothing scheduled';
     return `<li class="plan-row${s===now?' is-today':''}${from?' is-from':''}${blocked?' is-blocked':''}">
       <button type="button" class="plan-main" data-act="planDay" data-s="${s}" data-fid="plan:${s}" ${blocked?'disabled':''} ${s===now?'aria-current="date"':''}>
         <span class="plan-date"><span>${esc(fmt(s,{weekday:'short'}))}</span><b>${date(s).getDate()}</b></span>
@@ -785,7 +787,7 @@ const changed={
     toast(val&&val!==def?'Target updated from here on':'Target back to the plan’s default');
   },
   start:(d,v)=>changeStart(v),
-  food:(d,v)=>foodTotal(d.k,v),
+  food:(d,v,el)=>el?.validity?.badInput?(toast('Enter a whole number'),render()):foodTotal(d.k,v),
   foodTarget:(d,v)=>foodTarget(d.k,v)
 };
 document.addEventListener?.('click',e=>{

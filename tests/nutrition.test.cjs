@@ -18,7 +18,7 @@ function harness(initial=null){
 test('defaults and limits agree between the rules and the journal format',()=>{
  assert.deepEqual({...F.DEFAULTS},{...D.FOOD_DEFAULTS});
  assert.deepEqual({...F.LIMITS},{...D.FOOD_LIMITS});
- assert.deepEqual({...F.DEFAULTS},{proteinMin:160,proteinMax:170,kcalMin:1800,kcalMax:2000});
+ assert.deepEqual({...F.DEFAULTS},{proteinMin:160,proteinMax:170,kcalMin:1800,kcalMax:2100});
 });
 
 test('typed amounts: empty is unset, junk and out-of-range values are refused',()=>{
@@ -44,8 +44,8 @@ test('range status reads in-range as success and keeps unset apart from zero',()
 
 test('targets must be whole numbers in range with the low end at or below the high end',()=>{
  assert.ok(F.validTargets(F.DEFAULTS));
- assert.ok(F.validTargets({...F.DEFAULTS,kcalMin:2000,kcalMax:2000}));
- assert.equal(F.validTargets({...F.DEFAULTS,kcalMin:2100}),false);
+ assert.ok(F.validTargets({...F.DEFAULTS,kcalMin:2100,kcalMax:2100}));
+ assert.equal(F.validTargets({...F.DEFAULTS,kcalMin:2200}),false);
  assert.equal(F.validTargets({...F.DEFAULTS,proteinMax:-1}),false);
  assert.equal(F.validTargets({...F.DEFAULTS,proteinMin:1.5}),false);
  assert.equal(F.validTargets({...F.DEFAULTS,proteinMax:1001}),false);
@@ -81,7 +81,7 @@ test('journals from before nutrition tracking migrate with defaults and keep eve
  // Original backups import the same way.
  assert.deepEqual(D.parseBackup(JSON.stringify({version:1,data:before})),after);
  // A partial set of targets fills in the rest.
- assert.deepEqual(D.normalize({...before,foodTargets:{kcalMax:2100}}).foodTargets,{...D.FOOD_DEFAULTS,kcalMax:2100});
+ assert.deepEqual(D.normalize({...before,foodTargets:{kcalMax:2200}}).foodTargets,{...D.FOOD_DEFAULTS,kcalMax:2200});
 });
 
 test('nutrition is validated on load and survives a backup round trip',()=>{
@@ -131,7 +131,7 @@ test('Today shows where each total sits against its range',()=>{
  h.run("changed.food({k:'protein'},'150')");assert.match(h.html(),/10 g to reach 160–170/);
  h.run("changed.food({k:'protein'},'165')");assert.match(h.html(),/fuel is-good[\s\S]*In range \(160–170 g\)/);
  h.run("changed.food({k:'protein'},'190')");assert.match(h.html(),/Target reached/,'extra protein still reads as success');
- h.run("changed.food({k:'kcal'},'2150')");assert.match(h.html(),/fuel is-over[\s\S]*150 kcal over 2,000/);
+ h.run("changed.food({k:'kcal'},'2150')");assert.match(h.html(),/fuel is-over[\s\S]*50 kcal over 2,100/);
 });
 
 test('food never counts as a logged training day',()=>{
@@ -142,10 +142,16 @@ test('food never counts as a logged training day',()=>{
 
 test('targets are editable in Settings and Progress counts against the new low end',()=>{
  const h=harness();h.run("go('settings')");assert.match(h.html(),/Nutrition targets/);
- h.run("changed.foodTarget({k:'kcalMax'},'2100')");assert.equal(h.stored().foodTargets.kcalMax,2100);
+ h.run("changed.foodTarget({k:'kcalMax'},'2000')");assert.equal(h.stored().foodTargets.kcalMax,2000);
  h.run("changed.foodTarget({k:'kcalMin'},'2500')");assert.equal(h.stored().foodTargets.kcalMin,1800);assert.match(h.toast(),/low end/);
  h.run("changed.foodTarget({k:'proteinMin'},'')");assert.equal(h.stored().foodTargets.proteinMin,160);
  h.run("changed.foodTarget({k:'proteinMin'},'150')");
  h.run("selected=today();changed.food({k:'protein'},'155');go('progress')");
  assert.match(h.html(),/<b>1<small>\/7<\/small><\/b>/);assert.match(h.html(),/1 of 7 logged/);assert.match(h.html(),/Days at 150 g or more/);
+});
+
+test('a value the number box could not read is refused instead of clearing the total',()=>{
+ const h=harness();h.run("selected=S.start;changed.food({k:'protein'},'120')");
+ h.run("changed.food({k:'protein'},'',{validity:{badInput:true}})");
+ assert.deepEqual(h.stored().food[h.run('S.start')],{protein:120});assert.match(h.toast(),/whole number/);
 });

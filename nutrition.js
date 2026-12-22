@@ -3,7 +3,7 @@
 // Protein and calorie logging: targets, input checks, range status and hit counts.
 // Pure functions only; app.js draws them and data.js validates what is stored.
 globalThis.AthleteFood = (() => {
-  const DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2000});
+  const DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2100});
   // Upper bounds well past any real day, to catch typos without blocking big days.
   const LIMITS = Object.freeze({protein: 1000, kcal: 20000});
   // One tap adds both numbers. Rough, round figures; type over the totals for exact ones.
