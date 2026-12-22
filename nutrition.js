@@ -62,6 +62,25 @@ globalThis.AthleteFood = (() => {
     return {hit, logged, days: n};
   }
 
-  return {DEFAULTS, LIMITS, QUICK, parse, status, validTargets, lastDays, proteinHits};
+  // Active calories from Apple Health (via an iPhone Shortcut) move the day's calorie ceiling:
+  // from the low end of the range, add half of the active calories above 300, up to the high end.
+  // Only half counts because watch estimates of active burn tend to run high, and the first 300
+  // is everyday movement the range already assumes. Without a number, the range stands as set.
+  const ACTIVE_MAX = 10000, ACTIVE_FREE = 300;
+  function budget(t, active) {
+    if (active == null) return {...t};
+    const top = Math.min(t.kcalMax, t.kcalMin + Math.max(0, Math.round((active - ACTIVE_FREE) / 2)));
+    return {...t, kcalMax: Math.max(t.kcalMin, top)};
+  }
+  // Read active calories out of pasted or linked text: the first number in it, such as
+  // "540", "540.6" or "Active Energy 540 kcal". Thousands separators are allowed.
+  function readActive(raw) {
+    const m = String(raw ?? '').replace(/(\d),(?=\d{3}\b)/g, '$1').match(/\d+(\.\d+)?/);
+    if (!m) return null;
+    const n = Math.round(Number(m[0]));
+    return Number.isFinite(n) && n >= 0 && n <= ACTIVE_MAX ? n : null;
+  }
+
+  return {DEFAULTS, LIMITS, QUICK, ACTIVE_MAX, parse, status, validTargets, lastDays, proteinHits, budget, readActive};
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.AthleteFood;

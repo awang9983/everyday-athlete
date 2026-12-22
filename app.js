@@ -489,7 +489,7 @@ function setFood(s,k,v){
 }
 // One line per total: the number, a bar with the target range marked on it, and where it stands.
 function fuelRow(k,label,v){
-  const t=S.foodTargets,min=t[k+'Min'],max=t[k+'Max'],u=FOOD_UNIT[k],st=AthleteFood.status(v,min,max);
+  const t=dayTargets(selected),min=t[k+'Min'],max=t[k+'Max'],u=FOOD_UNIT[k],st=AthleteFood.status(v,min,max);
   // Extra protein is fine; extra calories are not.
   const tone=st==='in'||(st==='over'&&k==='protein')?'good':st==='over'?'over':st;
   const words=st==='unset'?`Target ${num(min)}–${num(max)} ${u}`
@@ -504,6 +504,42 @@ function fuelRow(k,label,v){
     <p class="fuel-words">${esc(words)}</p>
   </div>`;
 }
+// The day's ranges: the calorie ceiling follows Apple Health active calories when there are some.
+const dayTargets=s=>AthleteFood.budget(S.foodTargets,S.active[s]??null);
+function activeRow(){
+  const a=S.active[selected]??null,t=dayTargets(selected);
+  return `<div class="fuel active-row">
+    <div class="fuel-top"><label for="food-active">Active calories <small>(Apple Health)</small></label>
+    <span class="withbtn"><button type="button" class="btn" data-act="pasteActive" data-fid="pasteActive">Paste</button><input id="food-active" type="number" inputmode="numeric" min="0" max="${AthleteFood.ACTIVE_MAX}" step="1" value="${a??''}" placeholder="–" data-change="active" data-fid="food:active"></span></div>
+    <p class="fuel-words">${a==null?'Run your Health Shortcut, then tap Paste (setup in Settings). Without it, the calorie range stands as set.'
+      :`Calorie budget today: ${num(t.kcalMin)}–${num(t.kcalMax)} kcal. ${t.kcalMax===S.foodTargets.kcalMax?'That is the top of your range.':`Half of your active calories above 300 is added to ${num(S.foodTargets.kcalMin)}, up to ${num(S.foodTargets.kcalMax)}.`}`}</p>
+  </div>`;
+}
+function setActive(s,v,from){
+  const before=S.active[s];
+  if(v==null)delete S.active[s];else S.active[s]=v;
+  save();render();
+  if(v!=null)toast(`${from}: ${num(v)} active kcal for ${s===today()?'today':fmtShort(s)}`,()=>{if(before==null)delete S.active[s];else S.active[s]=before;save();render()});
+}
+async function pasteActive(){
+  let text='';
+  try{text=await navigator.clipboard.readText()}catch(e){toast('Couldn’t read the clipboard. Type the number instead.');return}
+  const v=AthleteFood.readActive(text);
+  if(v==null){toast('No active calories on the clipboard. Run the Shortcut first.');return}
+  setActive(selected,v,'Pasted from Health');
+}
+// The Shortcut can also open the app's address with ?active=540 (and &date=YYYY-MM-DD).
+// That lands in whichever browser opens the link, so the Home Screen app uses Paste instead.
+function activeFromLink(){
+  if(typeof location==='undefined'||!location.search)return;
+  const q=new URLSearchParams(location.search);
+  if(!q.has('active'))return;
+  const v=AthleteFood.readActive(q.get('active')),d=q.get('date');
+  const s=d&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d:today();
+  history.replaceState?.(null,'',location.pathname);
+  if(v==null){toast('That link had no active calories in it.');return}
+  selected=s;setActive(s,v,'From Health');
+}
 function foodView(){
   const f=S.food[selected]??{};
   return `<section class="block food">
@@ -514,6 +550,7 @@ function foodView(){
     ${fuelRow('protein','Protein',f.protein??null)}
     ${restTip(f)}
     ${fuelRow('kcal','Calories',f.kcal??null)}
+    ${activeRow()}
   </section>`;
 }
 // This week's Kitchen picks, one tap each, so a prepped meal logs its real numbers.
@@ -535,10 +572,10 @@ function eatOutAdd(){
 // Once calories are logged and protein is short: what still fits, best protein per calorie first.
 function restTip(f){
   if(f.kcal==null||f.protein==null)return '';
-  const r=AthleteKitchen.rest(f,S.foodTargets,AthleteKitchen.clean(S.kitchen.picks).snack);
+  const t=dayTargets(selected),r=AthleteKitchen.rest(f,t,AthleteKitchen.clean(S.kitchen.picks).snack);
   if(!r.proteinLeft)return '';
   const best=r.fits[0];
-  if(!best)return `<p class="notice plain-note">${r.proteinLeft} g protein to go and no snack fits under ${num(S.foodTargets.kcalMax)} kcal today. A protein shake (+24 g, 120 kcal) is the smallest step over, and protein matters more than a few calories.</p>`;
+  if(!best)return `<p class="notice plain-note">${r.proteinLeft} g protein to go and no snack fits under ${num(t.kcalMax)} kcal today. A protein shake (+24 g, 120 kcal) is the smallest step over, and protein matters more than a few calories.</p>`;
   return `<p class="notice plain-note">${r.proteinLeft} g protein to go, ${num(r.kcalLeft)} kcal left. Best fit: ${esc(best.name.toLowerCase())} (+${best.protein} g, ${best.kcal} kcal). <button type="button" class="link" data-act="quickFood" data-id="menu:${best.id}" data-fid="rest:${best.id}">Add it</button></p>`;
 }
 function quickFood(id){
@@ -753,6 +790,18 @@ function settingsView(){
     ${[['protein','Protein'],['kcal','Calories']].map(([k,label])=>`<div class="setrow"><span class="setlabel"><span>${label}</span><small>${FOOD_UNIT[k]} a day</small></span><span class="range"><input type="number" inputmode="numeric" min="0" max="${AthleteFood.LIMITS[k]}" step="1" value="${S.foodTargets[k+'Min']}" aria-label="${label}, low end" data-change="foodTarget" data-k="${k}Min" data-fid="foodTarget:${k}Min"><span aria-hidden="true">–</span><input type="number" inputmode="numeric" min="0" max="${AthleteFood.LIMITS[k]}" step="1" value="${S.foodTargets[k+'Max']}" aria-label="${label}, high end" data-change="foodTarget" data-k="${k}Max" data-fid="foodTarget:${k}Max"></span></div>`).join('')}
   </section>
   <section class="block">
+    <div class="block-head"><div><h2>Apple Health</h2><p class="kind">Bring in the day’s active calories with an iPhone Shortcut. Set it up once.</p></div></div>
+    <ol class="steps-list">
+      <li>Open the <b>Shortcuts</b> app, tap <b>+</b>, and name the shortcut <b>Athlete calories</b>.</li>
+      <li>Add <b>Find Health Samples</b>. Set Type to <b>Active Energy</b>, add the filter <b>Start Date is today</b>. Allow Health access when asked.</li>
+      <li>Add <b>Calculate Statistics</b> and set it to <b>Sum</b>.</li>
+      <li>Add <b>Round Number</b>, then <b>Copy to Clipboard</b>.</li>
+      <li>Optional: add <b>Show Notification</b> with “Copied. Open Athlete and tap Paste.”</li>
+    </ol>
+    <p class="quiet">Run it from the Shortcuts widget, Siri or Back Tap, then open this app and tap <b>Paste</b> beside Active calories on Today. Run it late in the day for the fullest number; running it again just replaces the day’s number. Health data goes only to your clipboard and this phone’s journal.</p>
+    <p class="quiet">The day’s calorie ceiling starts at the low end of your range and adds half of your active calories above 300, up to the high end. With your current range that is ${num(S.foodTargets.kcalMin)} kcal on a quiet day, reaching ${num(S.foodTargets.kcalMax)} at ${num(300+2*(S.foodTargets.kcalMax-S.foodTargets.kcalMin))} active kcal.</p>
+  </section>
+  <section class="block">
     <div class="block-head"><div><h2>Your journal</h2><p class="kind">${storageOK&&!storageConflict?'Saved on this device only. No account, no sync, no analytics.':'Not saving right now. Export a backup before closing.'}</p></div></div>
     <div class="btnrow"><button type="button" class="btn primary" data-act="export" data-fid="export">Export backup</button><button type="button" class="btn" data-act="import" data-fid="import">Import backup</button></div>
     <p class="quiet">Clearing browser data or removing the app can erase the journal, so export before changing phone, browser or web address. Backups hold your private notes: keep them out of the public repository.</p>
@@ -951,6 +1000,7 @@ const actions={
   plyoStage:d=>{const was=S.plyoStage,v=Math.max(0,Math.min(AthletePlyo.STAGES.length-1,Number(d.v)));S.plyoStage=v;save();render();toast(`Plyometrics: stage ${v+1}`,()=>{S.plyoStage=was;save();render()})},
   addBench,
   quickFood:d=>quickFood(d.id),
+  pasteActive:()=>pasteActive(),
   pickMeal:d=>pickMeal(d.id),
   chooseMenu:()=>chooseMenu(),
   newWeek:()=>newWeek(),
@@ -987,6 +1037,7 @@ const changed={
     toast(val&&val!==def?'Target updated from here on':'Target back to the plan’s default');
   },
   start:(d,v)=>changeStart(v),
+  active:(d,v,el)=>{if(el?.validity?.badInput||(String(v).trim()!==''&&AthleteFood.readActive(v)==null)){toast(`Enter a whole number from 0 to ${num(AthleteFood.ACTIVE_MAX)}`);render();return}setActive(selected,String(v).trim()===''?null:AthleteFood.readActive(v),'Saved')},
   food:(d,v,el)=>el?.validity?.badInput?(toast('Enter a whole number'),render()):foodTotal(d.k,v),
   foodTarget:(d,v)=>foodTarget(d.k,v)
 };
@@ -1022,6 +1073,7 @@ document.querySelector('#importFile').onchange=async event=>{
   finally {input.value='';}
 };
 render();
+activeFromLink();
 // A first visit pins the cycle start, so day 1 does not slide until something is logged.
 if(persistedRaw===null&&storageOK&&recoveryRaw===null)save();
 // A journal left open overnight should come back on the new day, not yesterday.
