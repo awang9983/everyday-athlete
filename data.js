@@ -44,7 +44,25 @@ globalThis.AthleteData = (() => {
   // Kept in step with nutrition.js (DEFAULTS and LIMITS); a test checks they match.
   const FOOD_DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2100});
   const FOOD_LIMITS = Object.freeze({protein: 1000, kcal: 20000});
-  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}, planV2: date(start), plyoStage: 0});
+  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}, planV2: date(start), plyoStage: 0, kitchen: emptyKitchen()});
+  // The Kitchen: this week's menu picks, last week's (so Choose for me can rotate), and the
+  // grocery items and prep steps ticked off. Recipe ids are kept as plain short text: an id the
+  // menu no longer has is simply ignored where it is shown.
+  const SLOTS = ['breakfast', 'prep', 'snack'];
+  const emptyKitchen = () => ({picks: {breakfast: [], prep: [], snack: []}, last: {breakfast: [], prep: [], snack: []}, bought: [], prepped: []});
+  function list(v, max) {
+    if (!Array.isArray(v) || v.length > max) fail();
+    return [...new Set(v.map(x => text(x, 100)))];
+  }
+  function kitchenOf(raw, out) {
+    const k = object(raw.kitchen ?? emptyKitchen());
+    for (const part of ['picks', 'last']) {
+      const p = object(k[part] ?? {});
+      for (const slot of SLOTS) out.kitchen[part][slot] = list(p[slot] ?? [], 4);
+    }
+    out.kitchen.bought = list(k.bought ?? [], 200);
+    out.kitchen.prepped = list(k.prepped ?? [], 200);
+  }
   // Journals from before nutrition tracking have no food fields: they get none logged and the default targets.
   function foodOf(raw, out) {
     for (const [d, f] of Object.entries(object(raw.food ?? {}))) {
@@ -124,6 +142,7 @@ globalThis.AthleteData = (() => {
       return {date: date(b.date), values: b.values.map(v => value(v,100))};
     });
     foodOf(raw, out);
+    kitchenOf(raw, out);
     return out;
   }
   function parseBackup(raw) {
