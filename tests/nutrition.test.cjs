@@ -106,8 +106,8 @@ test('nutrition is validated on load and survives a backup round trip',()=>{
 });
 
 test('quick adds stack both totals, save them, and can be undone',()=>{
- const h=harness();h.run("selected=S.start;go('kitchen')");
- assert.match(h.html(),/Day totals/);
+ const h=harness();h.run("selected=S.start;go('kitchen');actions.openK({id:'extra'})");
+ assert.match(h.html(),/Add food or fix totals/);
  h.run("actions.quickFood({id:'shake'})");h.run("actions.quickFood({id:'meal'})");
  const s=h.stored();assert.deepEqual(s.food[s.start],{protein:65,kcal:700});
  assert.match(h.toast(),/Meal added/);
@@ -116,7 +116,7 @@ test('quick adds stack both totals, save them, and can be undone',()=>{
 });
 
 test('typing a total sets it, empty clears it, and junk is refused without saving',()=>{
- const h=harness();h.run("selected=S.start;go('kitchen')");const day=h.run('S.start');
+ const h=harness();h.run("selected=S.start;go('kitchen');actions.openK({id:'extra'})");const day=h.run('S.start');
  h.run("changed.food({k:'protein'},'142')");assert.deepEqual(h.stored().food[day],{protein:142});
  h.run("changed.food({k:'kcal'},'1950')");assert.deepEqual(h.stored().food[day],{protein:142,kcal:1950});
  h.run("changed.food({k:'kcal'},'-20')");assert.deepEqual(h.stored().food[day],{protein:142,kcal:1950});assert.match(h.toast(),/whole number/);
@@ -126,7 +126,7 @@ test('typing a total sets it, empty clears it, and junk is refused without savin
 });
 
 test('Today shows where each total sits against its range',()=>{
- const h=harness();h.run("selected=S.start;go('kitchen')");
+ const h=harness();h.run("selected=S.start;go('kitchen');actions.openK({id:'extra'})");
  assert.match(h.html(),/Target 160–170 g/);
  h.run("changed.food({k:'protein'},'150')");assert.match(h.html(),/10 g to reach 160–170/);
  h.run("changed.food({k:'protein'},'165')");assert.match(h.html(),/fuel is-good[\s\S]*In range \(160–170 g\)/);

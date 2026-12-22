@@ -80,7 +80,7 @@ test('the journal keeps kitchen picks, and older journals get an empty kitchen',
 
 test('Kitchen tab: pick, choose, tick, start a new week with undo, log from Today',()=>{
  const h=harness();
- h.run("go('kitchen');actions.kmode({v:'cook'})");
+ h.run("go('kitchen');actions.openK({id:'menu'})");
  assert.match(h.html(),/Choose for me/);
  h.run("actions.pickMeal({id:'chili'});actions.pickMeal({id:'salmon'});actions.pickMeal({id:'teriyaki'})");
  assert.deepEqual(h.stored().kitchen.picks.prep,['salmon','teriyaki']);
@@ -134,8 +134,8 @@ test('Today: an eating-out order logs with its place and estimate label, then th
  assert.match(h.html(),/78 g protein to go, 770 kcal left\. Best fit: protein shake with water/);
  h.run("actions.quickFood({id:'menu:shakeSnack'})");
  assert.equal(h.stored().food[t].protein,35+47+24);
- h.run("actions.kmode({v:'cook'})");
- assert.match(h.html(),/Eating out/);assert.match(h.html(),/estimate/);
+ h.run("go('kitchen');actions.openK({id:'meal:dinner'});actions.chooseK()");
+ assert.match(h.html(),/Ate out/);assert.match(h.html(),/Thai: Chicken curry[\s\S]*estimate/);
 });
 
 test('Eat: the day fills from the menu, ticks add and untick takes back, swaps adjust',()=>{
@@ -161,9 +161,13 @@ test('Eat: the day fills from the menu, ticks add and untick takes back, swaps a
  assert.equal(h.stored().food[t],undefined);
  // Today shows only a summary that opens the meals
  h.run("actions.eatSlot({slot:'lunch'});go('today')");
- assert.match(h.html(),/1 of 5 meals ticked/);assert.match(h.html(),/Open meals/);assert.doesNotMatch(h.html(),/Day totals/);
- h.run("actions.openMeals()");assert.match(h.html(),/Day totals/);
- // next and previous day
- h.run("actions.eatDay({n:'1'})");assert.match(h.html(),/Back to today/);
+ assert.match(h.html(),/1 of 5 meals eaten/);assert.match(h.html(),/openMeals/);assert.doesNotMatch(h.html(),/Add food or fix totals/);
+ h.run("actions.openMeals()");assert.match(h.html(),/Today’s food/);assert.match(h.html(),/1 of 5 meals eaten/);
+ // a meal opens to its steps, and Eaten ticks it and closes it
+ h.run("actions.openK({id:'meal:lunch'})");assert.match(h.html(),/Take one container from the fridge/);
+ h.run("actions.openK({id:'meal:snack1'});actions.eatSlot({slot:'snack1',close:'1'})");assert.equal(h.stored().meals[t].snack1.eaten,true);assert.equal(h.run('openK'),null);
+ // another day from the week strip
+ h.run("actions.foodDay({s:plus(today(),1)})");assert.match(h.html(),/Back to today/);assert.match(h.html(),/’s food/);
+ h.run("actions.foodDay({s:''})");assert.match(h.html(),/Today’s food/);
  assert.throws(()=>D.normalize({...h.stored(),meals:{[t]:{brunch:{pick:'x',eaten:false}}}}));
 });

@@ -542,3 +542,17 @@ noscript main { max-width: 560px; margin: 0 auto; padding: 24px var(--gutter); }
 .sum small { color: var(--pencil); font-size: 13px; }
 .sum.is-good b { color: var(--done); }
 .sum.is-over b { color: var(--alert); }
+.ex-main.notick { padding-left: 0; }
+.fuel.mini { margin-top: 14px; }
+.fuel-head { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 15px; color: var(--pencil); }
+.fuel-head span:first-child { color: var(--ink); font-weight: 600; }
+.fuel-head b { color: var(--ink); font-size: 17px; }
+.fuel.mini .fuel-bar { height: 8px; margin-top: 6px; }
+.hero .notice { margin-top: 14px; }
+.alts { margin-top: 6px; }
+.alts .menu-item { min-height: 48px; padding: 8px 0; }
+.why.first { margin-top: 0; }
+.btnrow.tight { margin-top: 4px; }
+.ex-log .fuel:first-of-type { margin-top: 14px; }
+.steps .check { font-size: 15px; }
+.hero .notice { padding: 0; background: none; border: 0; color: var(--pencil); }

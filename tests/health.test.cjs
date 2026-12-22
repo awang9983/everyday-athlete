@@ -44,7 +44,7 @@ test('the journal keeps active calories by day and rejects bad values',()=>{
 
 test('Today: paste sets the day, the calorie bar uses the budget, the tip respects it',async()=>{
  const h=harness({clip:'540'});
- h.run("go('kitchen')");
+ h.run("go('kitchen');actions.openK({id:'active'})");
  assert.match(h.html(),/Active calories/);assert.match(h.html(),/tap Paste/);
  await h.run('pasteActive()');
  const t=h.run('today()');
