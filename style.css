@@ -490,3 +490,27 @@ noscript main { max-width: 560px; margin: 0 auto; padding: 24px var(--gutter); }
 .plyo-stage .kind { margin-top: 6px; }
 .plyo-advice { margin: 6px 0 0; font-size: 15px; }
 .plyo-advice.is-warn { color: var(--alert); font-weight: 600; }
+
+/* ---------- Kitchen ---------- */
+.menu, .checks { margin: 0; padding: 0; list-style: none; }
+.menu li, .checks li { border-bottom: 1px solid var(--rule); }
+.menu-item, .check { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 10px 0; background: none; border: 0; text-align: left; color: inherit; font: inherit; }
+.tickmark { display: grid; flex: none; }
+.tickmark .icon {
+  width: 28px; height: 28px; padding: 4px;
+  background: var(--page); border: 1.5px solid var(--control); border-radius: 6px;
+  stroke: transparent; stroke-width: 2.5;
+}
+[aria-pressed=true] > .tickmark .icon { background: var(--done); border-color: var(--done); stroke: var(--page); }
+.menu-item:not([aria-pressed=true]) .tickmark .icon { border-radius: 50%; }
+.check > span:not(.tickmark) { flex: 1; min-width: 0; }
+.check > b { flex: none; font-weight: 600; white-space: nowrap; }
+.check[aria-pressed=true] > span:not(.tickmark), .check[aria-pressed=true] > b { color: var(--pencil); text-decoration: line-through; }
+.check small { display: block; color: var(--pencil); font-size: 13px; text-decoration: none; }
+.aisle { margin: 16px 0 2px; font: 600 13px/1.3 inherit; letter-spacing: .04em; text-transform: uppercase; color: var(--pencil); }
+.menu-label { margin-top: 14px; }
+.menuadd { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.menuadd .btn { flex-direction: column; align-items: flex-start; min-height: 56px; padding: 8px 10px; line-height: 1.25; text-align: left; }
+.menuadd .btn b { font-size: 14px; }
+.menuadd .btn span { font-size: 13px; font-weight: 500; }
+.btn:disabled { opacity: .5; }
