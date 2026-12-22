@@ -118,7 +118,7 @@ window.addEventListener('storage',e=>{
 });
 
 /* ---------- View state ---------- */
-let selected=today(),tab='today',weekOffset=0,planOffset=0,openOut=false;
+let selected=today(),tab='today',weekOffset=0,planOffset=0,kmode='eat',openSlot=null;
 let openEx=null,swapFrom=null,justDone=null,swapMenu=null;
 const app=document.querySelector('#app');
 
@@ -540,35 +540,7 @@ function activeFromLink(){
   if(v==null){toast('That link had no active calories in it.');return}
   selected=s;setActive(s,v,'From Health');
 }
-function foodView(){
-  const f=S.food[selected]??{};
-  return `<section class="block food">
-    <div class="block-head"><div><h2>Protein and calories</h2><p class="kind">Day totals. Tap to add, or type the total.</p></div></div>
-    <div class="quickadd" role="group" aria-label="Quick add">${AthleteFood.QUICK.map(q=>`<button type="button" class="btn" data-act="quickFood" data-id="${q.id}" data-fid="quick:${q.id}"><b>${esc(q.label)}</b> <span>+${q.protein} g · ${q.kcal} kcal</span></button>`).join('')}</div>
-    ${menuAdd()}
-    ${eatOutAdd()}
-    ${fuelRow('protein','Protein',f.protein??null)}
-    ${restTip(f)}
-    ${fuelRow('kcal','Calories',f.kcal??null)}
-    ${activeRow()}
-  </section>`;
-}
-// This week's Kitchen picks, one tap each, so a prepped meal logs its real numbers.
-function menuAdd(){
-  const p=AthleteKitchen.clean(S.kitchen.picks),ids=[...p.breakfast,...p.prep,...p.snack];
-  if(!ids.length)return '';
-  return `<p class="kind menu-label">From this week’s menu</p><div class="menuadd" role="group" aria-label="Add from this week’s menu">${ids.map(id=>{const r=AthleteKitchen.byId(id),m=AthleteKitchen.macros(r);
-    return `<button type="button" class="btn" data-act="quickFood" data-id="menu:${esc(id)}" data-fid="menu:${esc(id)}"><b>${esc(r.name)}</b> <span>+${m.protein} g · ${m.kcal} kcal</span></button>`}).join('')}</div>`;
-}
-// Delivery orders: the usual and a lighter one from the same place. Estimates say so.
 const outTag=o=>o.checked?'':' (estimate)';
-function eatOutAdd(){
-  return `<details class="fold inner eatout"${openOut?' open':''} data-toggle="openOut"><summary>Eating out</summary>
-    <p class="kind">Your usual order, or a lighter one from the same place that fits one meal. Figures marked estimate are for a typical restaurant portion; the rest are the chain’s published numbers.</p>
-    ${AthleteKitchen.OUT.map(o=>`<h3 class="aisle">${esc(o.place)}${o.checked?'':' · estimate'}</h3><div class="menuadd">${['usual','swap'].map(w=>{const x=o[w];
-      return `<button type="button" class="btn${w==='swap'?' lighter':''}" data-act="quickFood" data-id="out:${o.id}:${w}" data-fid="out:${o.id}:${w}"><b>${w==='swap'?'Lighter: ':''}${esc(x.name)}</b> <span>+${x.protein} g · ${num(x.kcal)} kcal</span></button>`}).join('')}</div>`).join('')}
-  </details>`;
-}
 // Once calories are logged and protein is short: what still fits, best protein per calorie first.
 function restTip(f){
   if(f.kcal==null||f.protein==null)return '';
@@ -577,6 +549,116 @@ function restTip(f){
   const best=r.fits[0];
   if(!best)return `<p class="notice plain-note">${r.proteinLeft} g protein to go and no snack fits under ${num(t.kcalMax)} kcal today. A protein shake (+24 g, 120 kcal) is the smallest step over, and protein matters more than a few calories.</p>`;
   return `<p class="notice plain-note">${r.proteinLeft} g protein to go, ${num(r.kcalLeft)} kcal left. Best fit: ${esc(best.name.toLowerCase())} (+${best.protein} g, ${best.kcal} kcal). <button type="button" class="link" data-act="quickFood" data-id="menu:${best.id}" data-fid="rest:${best.id}">Add it</button></p>`;
+}
+
+/* ---------- Eat: one day's meals ---------- */
+// Five places in a day. Lunch and dinner alternate between the two preps day by day, so
+// both get eaten while fresh. A slot holds what was planned unless you pick something else.
+const SLOTS=[['breakfast','Breakfast','breakfast'],['lunch','Lunch','prep'],['dinner','Dinner','prep'],['snack1','Snack','snack'],['snack2','Snack','snack']];
+const dayNum=s=>Math.round(date(s).getTime()/864e5);
+function planned(s,slot){
+  const p=AthleteKitchen.clean(S.kitchen.picks),odd=dayNum(s)%2;
+  const id={breakfast:p.breakfast[0],lunch:p.prep[odd%p.prep.length],dinner:p.prep[(odd+1)%p.prep.length],snack1:p.snack[0],snack2:p.snack[1]}[slot];
+  return id?`menu:${id}`:null;
+}
+// What a pick is: a menu recipe, an eating-out order or a rough estimate.
+function itemOf(pick){
+  if(!pick)return null;
+  if(pick.startsWith('menu:')){const r=AthleteKitchen.byId(pick.slice(5));return r&&{name:r.name,...AthleteKitchen.macros(r)}}
+  if(pick.startsWith('out:')){const o=AthleteKitchen.order(pick.slice(4));return o&&{name:`${o.place}: ${o.name}`,kcal:o.kcal,protein:o.protein,estimate:!o.checked}}
+  if(pick.startsWith('quick:')){const q=AthleteFood.QUICK.find(x=>x.id===pick.slice(6));return q&&{name:`${q.label} (rough estimate)`,kcal:q.kcal,protein:q.protein,estimate:true}}
+  return null;
+}
+const mealOf=(s,slot)=>S.meals[s]?.[slot]??null;
+const pickOf=(s,slot)=>mealOf(s,slot)?.pick??planned(s,slot);
+// Eaten meals add to the day's totals; untick takes back exactly what was added.
+function addTotals(s,kcal,protein){
+  // Back down to nothing reads as unset, so an untick leaves no logged zero behind.
+  for(const [k,v] of [['kcal',kcal],['protein',protein]]){const n=Math.min(AthleteFood.LIMITS[k],(S.food[s]?.[k]??0)+v);setFood(s,k,n>0?n:null)}
+}
+function setMeal(s,slot,m){
+  const day=S.meals[s]??(S.meals[s]={});
+  if(m)day[slot]=m;else delete day[slot];
+  if(!Object.keys(day).length)delete S.meals[s];
+}
+function eatSlot(slot){
+  const s=selected,m=mealOf(s,slot),pick=pickOf(s,slot),it=itemOf(pick);
+  if(m?.eaten){
+    addTotals(s,-m.kcal,-m.protein);
+    setMeal(s,slot,pick===planned(s,slot)?null:{pick,eaten:false});
+  }else{
+    if(!it){openSlot=slot;render();return}
+    addTotals(s,it.kcal,it.protein);
+    setMeal(s,slot,{pick,eaten:true,kcal:it.kcal,protein:it.protein});
+    buzz();
+  }
+  save();render();
+}
+function chooseSlot(slot,pick){
+  const s=selected,m=mealOf(s,slot),it=itemOf(pick);if(!it)return;
+  if(m?.eaten){addTotals(s,it.kcal-m.kcal,it.protein-m.protein);setMeal(s,slot,{pick,eaten:true,kcal:it.kcal,protein:it.protein})}
+  else setMeal(s,slot,pick===planned(s,slot)?null:{pick,eaten:false});
+  openSlot=null;save();render();
+}
+function chooser(slot,type,current){
+  const K=AthleteKitchen,p=K.clean(S.kitchen.picks)[type],rest=K.RECIPES.filter(r=>r.slot===type&&!p.includes(r.id)).map(r=>r.id);
+  const opt=(pick,label,sub)=>`<li><button type="button" class="menu-item" data-act="chooseSlot" data-slot="${slot}" data-id="${esc(pick)}" data-fid="choose:${slot}:${esc(pick)}" aria-pressed="${pick===current}"><span class="tickmark">${icon('check')}</span><span class="ex-text"><span class="ex-name">${esc(label)}</span><span class="ex-target">${esc(sub)}</span></span></button></li>`;
+  const rec=id=>{const r=K.byId(id),m=K.macros(r);return opt(`menu:${id}`,r.name,`${m.kcal} kcal · ${m.protein} g protein`)};
+  // This week's picks stay in view; the rest of the menu and eating out fold away, opened when one is chosen.
+  const fold=(title,items,open)=>items.length?`<details class="fold inner"${open?' open':''}><summary>${title}</summary><ul class="menu">${items.join('')}</ul></details>`:'';
+  const out=type==='snack'?[]:K.OUT.flatMap(o=>['usual','swap'].map(w=>opt(`out:${o.id}:${w}`,`${o.place}${w==='swap'?' (lighter)':''}: ${o[w].name}`,`${num(o[w].kcal)} kcal · ${o[w].protein} g protein${o.checked?'':' · estimate'}`)));
+  return `<div class="slot-pick">
+    ${p.length?`<p class="aisle">This week’s menu</p><ul class="menu">${p.map(rec).join('')}</ul>`:''}
+    ${fold('Eating out',out,current?.startsWith('out:'))}
+    ${fold(p.length?'Rest of the menu':'The menu',rest.map(rec),!p.length||rest.some(id=>current===`menu:${id}`))}
+    ${fold('Not sure what it was',AthleteFood.QUICK.map(q=>opt(`quick:${q.id}`,`${q.label} (rough estimate)`,`${q.kcal} kcal · ${q.protein} g protein`)),current?.startsWith('quick:'))}
+  </div>`;
+}
+function slotRow(slot,label,type){
+  const s=selected,m=mealOf(s,slot),pick=pickOf(s,slot),it=itemOf(pick),eaten=!!m?.eaten,open=openSlot===slot;
+  const sub=it?`${num(eaten?m.kcal:it.kcal)} kcal · ${eaten?m.protein:it.protein} g protein${it.estimate?' · estimate':''}${m&&!eaten&&pick!==planned(s,slot)?' · changed':''}`:'Nothing planned. Tap to choose.';
+  return `<li class="ex meal${eaten?' is-done':''}${open?' is-open':''}">
+    <div class="ex-row">
+      <button type="button" class="tick" data-act="eatSlot" data-slot="${slot}" data-fid="eat:${slot}" aria-pressed="${eaten}" aria-label="Eaten: ${esc(label)}">${icon('check')}</button>
+      <button type="button" class="ex-main" data-act="openSlot" data-slot="${slot}" data-fid="slot:${slot}" aria-expanded="${open}">
+        <span class="ex-text"><span class="slot-label">${esc(label)}</span><span class="ex-name">${esc(it?.name??'Choose a meal')}</span><span class="ex-target">${esc(sub)}</span></span>${icon('chev','chev')}
+      </button>
+    </div>
+    ${open?chooser(slot,type,pick):''}
+  </li>`;
+}
+function eatView(){
+  const f=S.food[selected]??{},now=today(),p=AthleteKitchen.clean(S.kitchen.picks),none=!p.breakfast.length&&!p.prep.length&&!p.snack.length;
+  return `<div class="weeknav dayrow"><button type="button" class="iconbtn" data-act="eatDay" data-n="-1" data-fid="eatDay:-1" aria-label="Previous day">${icon('left')}</button><span class="weekrange">${selected===now?'Today, ':''}${esc(fmt(selected))}</span><button type="button" class="iconbtn" data-act="eatDay" data-n="1" data-fid="eatDay:1" aria-label="Next day">${icon('right')}</button></div>
+  ${selected!==now?'<p class="quiet center"><button type="button" class="link" data-act="eatDay" data-n="0" data-fid="eatDay:0">Back to today</button></p>':''}
+  <section class="block">
+    <div class="block-head"><div><h2>Meals</h2><p class="kind">${none?'Pick this week’s menu under Cook and the day fills in. Until then, tap a meal to choose one.':'Tick what you ate. Tap a meal to swap it, or log eating out.'}</p></div></div>
+    <ul class="exlist">${SLOTS.map(([slot,label,type])=>slotRow(slot,label,type)).join('')}</ul>
+  </section>
+  <section class="block food">
+    <div class="block-head"><div><h2>Day totals</h2><p class="kind">Ticked meals add here. Add something extra, or type over a total.</p></div></div>
+    <div class="quickadd" role="group" aria-label="Add something extra">${AthleteFood.QUICK.map(q=>`<button type="button" class="btn" data-act="quickFood" data-id="${q.id}" data-fid="quick:${q.id}"><b>+ ${esc(q.label)}</b> <span>${q.protein} g · ${q.kcal} kcal</span></button>`).join('')}</div>
+    ${fuelRow('protein','Protein',f.protein??null)}
+    ${restTip(f)}
+    ${fuelRow('kcal','Calories',f.kcal??null)}
+    ${activeRow()}
+  </section>`;
+}
+function kitchenView(){
+  return `${mast()}
+  <div class="pagehead"><h1>Kitchen</h1></div>
+  ${seg('kmode','kmode',[['eat','Eat'],['cook','Cook']],kmode,'Kitchen view')}
+  ${kmode==='eat'?eatView():cookView()}`;
+}
+// Today keeps a short line on food; the meals themselves live under Kitchen → Eat.
+function foodSummary(){
+  const f=S.food[selected]??{},t=dayTargets(selected),eaten=SLOTS.filter(([slot])=>mealOf(selected,slot)?.eaten).length;
+  const part=(k,label)=>{const v=f[k]??null,st=AthleteFood.status(v,t[k+'Min'],t[k+'Max']),tone=st==='in'||(st==='over'&&k==='protein')?'good':st==='over'?'over':st;
+    return `<span class="sum is-${tone}"><b>${v==null?'–':num(v)}</b> ${label} <small>of ${num(t[k+'Min'])}–${num(t[k+'Max'])} ${FOOD_UNIT[k]}</small></span>`};
+  return `<section class="block food">
+    <div class="block-head"><div><h2>Food</h2><p class="kind">${eaten} of 5 meals ticked</p></div><button type="button" class="link" data-act="openMeals" data-fid="openMeals">Open meals</button></div>
+    <p class="food-sum">${part('protein','g protein')}${part('kcal','kcal')}</p>
+  </section>`;
 }
 function quickFood(id){
   const r=id.startsWith('menu:')&&AthleteKitchen.byId(id.slice(5)),o=id.startsWith('out:')&&AthleteKitchen.order(id.slice(4));
@@ -600,7 +682,7 @@ function foodTarget(k,v){
 
 function extras(l){
   const flagged=[l.shin,l.knee].some(x=>x==='Increasing'||x==='Pain');
-  return `${foodView()}
+  return `${foodSummary()}
   <section class="block">
     <div class="block-head"><div><h2>Anything else?</h2><p class="kind">Tennis, pickleball or other activity</p></div></div>
     ${seg('pick','sport',[['Tennis'],['Pickleball'],['Both'],['Other']],l.sport,'Activity')}
@@ -798,7 +880,7 @@ function settingsView(){
       <li>Add <b>Round Number</b>, then <b>Copy to Clipboard</b>.</li>
       <li>Optional: add <b>Show Notification</b> with “Copied. Open Athlete and tap Paste.”</li>
     </ol>
-    <p class="quiet">Run it from the Shortcuts widget, Siri or Back Tap, then open this app and tap <b>Paste</b> beside Active calories on Today. Run it late in the day for the fullest number; running it again just replaces the day’s number. Health data goes only to your clipboard and this phone’s journal.</p>
+    <p class="quiet">Run it from the Shortcuts widget, Siri or Back Tap, then open this app and tap <b>Paste</b> beside Active calories under Kitchen → Eat. Run it late in the day for the fullest number; running it again just replaces the day’s number. Health data goes only to your clipboard and this phone’s journal.</p>
     <p class="quiet">The day’s calorie ceiling starts at the low end of your range and adds half of your active calories above 300, up to the high end. With your current range that is ${num(S.foodTargets.kcalMin)} kcal on a quiet day, reaching ${num(S.foodTargets.kcalMax)} at ${num(300+2*(S.foodTargets.kcalMax-S.foodTargets.kcalMin))} active kcal.</p>
   </section>
   <section class="block">
@@ -848,7 +930,7 @@ function installView() {
 /* ---------- Kitchen ---------- */
 const SLOT_NAME={breakfast:['Breakfast','Pick 1 for the week'],prep:['Lunch and dinner','Pick 2: each covers half your lunches and dinners'],snack:['Snacks','Pick 2: one of each a day']};
 const amountList=r=>r.items.filter(([f])=>!AthleteKitchen.FOODS[f].pantry).map(([f,g])=>{const x=AthleteKitchen.FOODS[f];return x.each?`${Math.round(g/x.each*10)/10} × ${f.toLowerCase()}`:`${g} g ${f.toLowerCase()}`}).join(', ');
-function kitchenView(){
+function cookView(){
   const K=AthleteKitchen,k=S.kitchen,p=K.clean(k.picks),any=p.breakfast.length+p.prep.length+p.snack.length>0,full=K.complete(p);
   const day=K.day(p),t=S.foodTargets;
   const menu=Object.keys(K.COUNT).map(slot=>{
@@ -875,9 +957,7 @@ function kitchenView(){
     ${preps.length?`<p class="quiet">Weigh each cooked batch, then divide it evenly: every container is one meal, about ${preps.map(r=>{const m=K.macros(r);return `${m.kcal} kcal and ${m.protein} g protein for the ${esc(r.name.split(' with ')[0].split(',')[0].toLowerCase())}`}).join(', ')}.</p>`:''}
     ${preps.concat(p.breakfast.map(K.byId)).map(r=>`<details class="fold inner"><summary>${esc(r.name)}: amounts</summary><p>${r.slot==='prep'?'For 4 portions: ':`For ${r.serves} portions: `}${esc(amountList(r))}.${r.how?` ${esc(r.how)}`:''}</p></details>`).join('')}
   </section>`;
-  return `${mast()}
-  <div class="pagehead"><h1>Kitchen</h1></div>
-  <p class="lede">${full?`A day on this menu: <b>${num(day.kcal)} kcal</b> and <b>${num(day.protein)} g protein</b> (your targets: ${num(t.kcalMin)}–${num(t.kcalMax)} kcal, ${num(t.proteinMin)}–${num(t.proteinMax)} g). Log meals from Today.`
+  return `<p class="lede">${full?`A day on this menu: <b>${num(day.kcal)} kcal</b> and <b>${num(day.protein)} g protein</b> (your targets: ${num(t.kcalMin)}–${num(t.kcalMax)} kcal, ${num(t.proteinMin)}–${num(t.proteinMax)} g). Tick meals off under Eat.`
     :'Pick a breakfast, two lunch and dinner preps and two snacks for the week, or let the app choose. The shopping list and prep steps follow.'}</p>
   <div class="btnrow"><button type="button" class="btn${full?'':' primary'}" data-act="chooseMenu" data-fid="chooseMenu"${full?' disabled':''}>${any?'Fill the rest for me':'Choose for me'}</button>${any?'<button type="button" class="btn" data-act="newWeek" data-fid="newWeek">Start a new week</button>':''}</div>
   ${menu}${shopView}${prepView}${outView()}
@@ -885,7 +965,7 @@ function kitchenView(){
 }
 function outView(){
   return `<section class="block">
-    <div class="block-head"><div><h2>Eating out</h2><p class="kind">Your usual delivery orders next to a lighter one from the same place. Log either from Today under Protein and calories.</p></div></div>
+    <div class="block-head"><div><h2>Eating out</h2><p class="kind">Your usual delivery orders next to a lighter one from the same place. Pick either for a meal under Eat.</p></div></div>
     <ul class="menu">${AthleteKitchen.OUT.map(o=>`<li class="outrow"><p class="ex-name">${esc(o.place)}${o.checked?'':' <small class="est">estimate</small>'}</p>
       <p class="ex-target">Usual: ${esc(o.usual.name)}, ${num(o.usual.kcal)} kcal, ${o.usual.protein} g protein</p>
       <p class="ex-target lighter-line">Lighter: ${esc(o.swap.name)}, ${num(o.swap.kcal)} kcal, ${o.swap.protein} g protein</p></li>`).join('')}</ul>
@@ -1002,6 +1082,12 @@ const actions={
   quickFood:d=>quickFood(d.id),
   pasteActive:()=>pasteActive(),
   pickMeal:d=>pickMeal(d.id),
+  kmode:d=>{kmode=d.v;openSlot=null;render()},
+  eatSlot:d=>eatSlot(d.slot),
+  openSlot:d=>{openSlot=openSlot===d.slot?null:d.slot;render()},
+  chooseSlot:d=>chooseSlot(d.slot,d.id),
+  eatDay:d=>{selected=Number(d.n)?plus(selected,Number(d.n)):today();weekOffset=0;openSlot=null;render()},
+  openMeals:()=>{kmode='eat';go('kitchen')},
   chooseMenu:()=>chooseMenu(),
   newWeek:()=>newWeek(),
   bought:d=>tickKitchen('bought',d.id),
@@ -1045,8 +1131,6 @@ document.addEventListener?.('click',e=>{
   const el=e.target.closest?.('[data-act]');
   if(el&&!el.disabled)actions[el.dataset.act]?.(el.dataset,el);
 });
-// The Eating out list stays open across redraws (logging redraws the page).
-document.addEventListener?.('toggle',e=>{if(e.target.dataset?.toggle==='openOut')openOut=e.target.open},true);
 document.addEventListener?.('input',e=>{const el=e.target;typed[el.dataset?.in]?.(el.dataset,el.value,el)});
 document.addEventListener?.('change',e=>{const el=e.target;changed[el.dataset?.change]?.(el.dataset,el.value,el)});
 // Swipe the week strip to move a week at a time.
