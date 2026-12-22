@@ -80,7 +80,7 @@ test('the journal keeps kitchen picks, and older journals get an empty kitchen',
 
 test('Kitchen tab: pick, choose, tick, start a new week with undo, log from Today',()=>{
  const h=harness();
- h.run("go('kitchen')");
+ h.run("go('kitchen');actions.openK({id:'menu'})");
  assert.match(h.html(),/Choose for me/);
  h.run("actions.pickMeal({id:'chili'});actions.pickMeal({id:'salmon'});actions.pickMeal({id:'teriyaki'})");
  assert.deepEqual(h.stored().kitchen.picks.prep,['salmon','teriyaki']);
@@ -95,10 +95,9 @@ test('Kitchen tab: pick, choose, tick, start a new week with undo, log from Toda
  assert.deepEqual(h.stored().kitchen.bought,[]);
  h.run("actions.undo()");
  assert.deepEqual(h.stored().kitchen.picks.prep,['salmon','teriyaki']);
- h.run("go('today');actions.quickFood({id:'menu:salmon'})");
+ h.run("go('kitchen');actions.quickFood({id:'menu:salmon'})");
  const t=h.run('today()');
  assert.deepEqual(h.stored().food[t],{protein:K.macros(K.byId('salmon')).protein,kcal:K.macros(K.byId('salmon')).kcal});
- assert.match(h.html(),/From this week’s menu/);
 });
 
 test('eating-out orders: each lighter order fits one meal and beats the usual on calories',()=>{
@@ -126,7 +125,7 @@ test('rest of day: snacks that still fit, best protein per calorie first',()=>{
 
 test('Today: an eating-out order logs with its place and estimate label, then the tip shows',()=>{
  const h=harness();
- h.run("go('today');actions.quickFood({id:'out:thai:usual'})");
+ h.run("go('kitchen');actions.quickFood({id:'out:thai:usual'})");
  assert.match(h.toast(),/Thai: Chicken curry with a full plate of rice \(estimate\) added/);
  h.run("actions.quickFood({id:'out:popeyes:swap'})");
  assert.doesNotMatch(h.toast(),/estimate/);
@@ -135,6 +134,40 @@ test('Today: an eating-out order logs with its place and estimate label, then th
  assert.match(h.html(),/78 g protein to go, 770 kcal left\. Best fit: protein shake with water/);
  h.run("actions.quickFood({id:'menu:shakeSnack'})");
  assert.equal(h.stored().food[t].protein,35+47+24);
- h.run("go('kitchen')");
- assert.match(h.html(),/Eating out/);assert.match(h.html(),/estimate/);
+ h.run("go('kitchen');actions.openK({id:'meal:dinner'});actions.chooseK()");
+ assert.match(h.html(),/Ate out/);assert.match(h.html(),/Thai: Chicken curry[\s\S]*estimate/);
+});
+
+test('Eat: the day fills from the menu, ticks add and untick takes back, swaps adjust',()=>{
+ const h=harness();
+ h.run("S.kitchen.picks={breakfast:['oats'],prep:['chili','salmon'],snack:['cottage','shakeSnack']};go('kitchen')");
+ const html=h.html();
+ for(const n of ['Overnight protein oats','Turkey and bean chili','Sheet-pan salmon','Low-fat cottage cheese','Protein shake with water'])assert.ok(html.includes(n),n);
+ const t=h.run('today()'),M=id=>K.macros(K.byId(id));
+ // lunch and dinner are the two preps, swapping places day to day
+ const l1=h.run("pickOf(today(),'lunch')"),d1=h.run("pickOf(today(),'dinner')"),l2=h.run("pickOf(plus(today(),1),'lunch')");
+ assert.notEqual(l1,d1);assert.equal(l2,d1);
+ h.run("actions.eatSlot({slot:'breakfast'})");
+ assert.deepEqual(h.stored().food[t],{protein:M('oats').protein,kcal:M('oats').kcal});
+ assert.equal(h.stored().meals[t].breakfast.eaten,true);
+ // eating out instead of dinner, after it was ticked: totals follow the change
+ h.run("actions.eatSlot({slot:'dinner'});actions.chooseSlot({slot:'dinner',id:'out:popeyes:swap'})");
+ assert.deepEqual(h.stored().food[t],{protein:M('oats').protein+47,kcal:M('oats').kcal+330});
+ assert.match(h.html(),/Popeyes: 5 blackened tenders/);
+ h.run("actions.eatSlot({slot:'dinner'})");
+ assert.deepEqual(h.stored().food[t],{protein:M('oats').protein,kcal:M('oats').kcal});
+ assert.equal(h.stored().meals[t].dinner.pick,'out:popeyes:swap');
+ h.run("actions.eatSlot({slot:'breakfast'})");
+ assert.equal(h.stored().food[t],undefined);
+ // Today shows only a summary that opens the meals
+ h.run("actions.eatSlot({slot:'lunch'});go('today')");
+ assert.match(h.html(),/1 of 5 meals eaten/);assert.match(h.html(),/openMeals/);assert.doesNotMatch(h.html(),/Add food or fix totals/);
+ h.run("actions.openMeals()");assert.match(h.html(),/Today’s food/);assert.match(h.html(),/1 of 5 meals eaten/);
+ // a meal opens to its steps, and Eaten ticks it and closes it
+ h.run("actions.openK({id:'meal:lunch'})");assert.match(h.html(),/Take one container from the fridge/);
+ h.run("actions.openK({id:'meal:snack1'});actions.eatSlot({slot:'snack1',close:'1'})");assert.equal(h.stored().meals[t].snack1.eaten,true);assert.equal(h.run('openK'),null);
+ // another day from the week strip
+ h.run("actions.foodDay({s:plus(today(),1)})");assert.match(h.html(),/Back to today/);assert.match(h.html(),/’s food/);
+ h.run("actions.foodDay({s:''})");assert.match(h.html(),/Today’s food/);
+ assert.throws(()=>D.normalize({...h.stored(),meals:{[t]:{brunch:{pick:'x',eaten:false}}}}));
 });

@@ -44,7 +44,7 @@ globalThis.AthleteData = (() => {
   // Kept in step with nutrition.js (DEFAULTS and LIMITS); a test checks they match.
   const FOOD_DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2100});
   const FOOD_LIMITS = Object.freeze({protein: 1000, kcal: 20000});
-  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}, planV2: date(start), plyoStage: 0, kitchen: emptyKitchen(), active: {}});
+  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}, planV2: date(start), plyoStage: 0, kitchen: emptyKitchen(), active: {}, meals: {}});
   // The Kitchen: this week's menu picks, last week's (so Choose for me can rotate), and the
   // grocery items and prep steps ticked off. Recipe ids are kept as plain short text: an id the
   // menu no longer has is simply ignored where it is shown.
@@ -70,6 +70,21 @@ globalThis.AthleteData = (() => {
       const day = {};
       for (const k of ['protein', 'kcal']) if (own(f, k) && f[k] !== null) day[k] = integer(f[k], 0, FOOD_LIMITS[k]);
       if (Object.keys(day).length) out.food[d] = day;
+    }
+    // Meals by day and slot: what was picked, whether it was eaten, and (once eaten) the
+    // numbers that went into the day's totals, so unticking takes back exactly that.
+    const SLOT_KEYS = ['breakfast', 'lunch', 'dinner', 'snack1', 'snack2'];
+    for (const [d, day] of Object.entries(object(raw.meals ?? {}))) {
+      date(d); object(day);
+      const outDay = {};
+      for (const [slot, m] of Object.entries(day)) {
+        if (!SLOT_KEYS.includes(slot)) fail();
+        object(m);
+        const meal = {pick: text(m.pick, 100), eaten: bool(m.eaten ?? false)};
+        if (meal.eaten) { meal.kcal = integer(m.kcal, 0, FOOD_LIMITS.kcal); meal.protein = integer(m.protein, 0, FOOD_LIMITS.protein); }
+        outDay[slot] = meal;
+      }
+      if (Object.keys(outDay).length) out.meals[d] = outDay;
     }
     // Active calories by day, from Apple Health through a Shortcut, or typed.
     for (const [d, v] of Object.entries(object(raw.active ?? {}))) out.active[date(d)] = integer(v, 0, 10000);

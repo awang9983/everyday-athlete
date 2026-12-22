@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v10';
+const VERSION = 'v12';
 const PREFIX='everyday-athlete:'+self.registration.scope+':';
 const CACHE=PREFIX+VERSION;
 const ASSETS=['./','./index.html','./style.css','./data.js','./nutrition.js','./kitchen.js','./plyo.js','./suggest.js','./stretch.js','./swaps.js','./app.js','./pwa.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png','./fonts/Besley-Bold.woff2','./fonts/AtkinsonHyperlegibleNext-wght.woff2'];

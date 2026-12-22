@@ -116,6 +116,29 @@ globalThis.AthleteKitchen = (() => {
   ]);
   const byId = id => RECIPES.find(r => r.id === id) ?? null;
 
+  // How to eat one portion on the day: [what to do, how much or how long, a short cue].
+  const HEAT = ['Reheat', '2–3 min', 'Microwave with the lid loose, stir halfway, until hot all through.'];
+  const BOX = ['Take one container from the fridge', '1 portion', ''];
+  const EAT = Object.freeze({
+    burrito: [['Take one burrito from the freezer', '1 burrito', 'Keep it in its foil until you heat it.'], ['Unwrap and microwave', '2 min', 'Wrap in a damp paper towel; turn it over halfway.']],
+    oats: [['Take one jar from the fridge', '1 jar', 'Stir; add a splash of milk if it is thick.']],
+    yogurt: [['Yogurt in a bowl', '250 g', 'About a cup.'], ['Stir in whey', '½ scoop', 'Stir well first so it doesn’t clump.'], ['Top with granola and berries', '30 g + a handful', '']],
+    muffins: [['Take three egg cups from the fridge', '3 cups', ''], ['Microwave', '45 sec', ''], ['Toast two slices of bread', '2 slices', '']],
+    shake: [['Shake whey with water', '1½ scoops', 'About 400 ml of cold water.'], ['A banana and a string cheese', '1 each', '']],
+    burritoBowl: [BOX, HEAT],
+    teriyaki: [BOX, HEAT],
+    beefBroccoli: [BOX, HEAT],
+    bolognese: [BOX, ['Reheat', '2–3 min', 'Add a splash of water so the pasta doesn’t dry out; stir halfway.']],
+    chili: [BOX, HEAT, ['Top with cheese', '15 g', 'A small handful, after heating.']],
+    salmon: [BOX, ['Reheat gently', '90 sec at half power', 'Salmon dries out on full power. Or eat it cold.'], ['Add the yogurt sauce', 'after heating', '']],
+    shakeSnack: [['Shake whey with water', '1 scoop', 'About 300 ml of cold water.']],
+    cottage: [['Cottage cheese', '1 cup', 'About 225 g. Pepper or a little fruit on top is fine.']],
+    eggsCheese: [['Two hard-boiled eggs', '2 eggs', 'From the batch boiled on prep day.'], ['A string cheese', '1 stick', '']],
+    yogurtHoney: [['Greek yogurt', '170 g', 'One single-serve cup.'], ['Drizzle of honey', '1½ tsp', '']],
+    edamame: [['Microwave shelled edamame', '1 cup, 2 min', 'Straight from frozen, a pinch of salt.']],
+    jerky: [['Beef jerky', '2 oz', 'About 57 g.'], ['An apple', '1', '']]
+  });
+
   // Usual delivery orders, each with a lighter order from the same place that fits one meal
   // (about 550 kcal). `checked` figures come from the chain's published nutrition (as listed
   // by nutrition sites in Dec 2026); the rest are estimates for a typical restaurant portion.
@@ -238,6 +261,6 @@ globalThis.AthleteKitchen = (() => {
     return steps;
   }
 
-  return {FOODS, AISLES, RECIPES, OUT, order, rest, WEEK, COUNT, STATIONS, byId, macros, clean, complete, choose, day, groceries, prep};
+  return {FOODS, AISLES, RECIPES, EAT, OUT, order, rest, WEEK, COUNT, STATIONS, byId, macros, clean, complete, choose, day, groceries, prep};
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.AthleteKitchen;
