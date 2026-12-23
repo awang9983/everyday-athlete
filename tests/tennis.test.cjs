@@ -15,14 +15,14 @@ function harness(initial=null){
 }
 const check=(shin,knee,next)=>({entries:{},shin,knee,next});
 
-test('the journal format knows the item count of every block on both plans',()=>{
+test('the journal format knows the item count of every block on every plan',()=>{
  const h=harness();
  const counts=h.json("plan.map(p=>p.slice(2).map(b=>b.items.length))");
- assert.equal(counts.length,28);
- for(let p=0;p<28;p++)counts[p].forEach((n,j)=>{
+ assert.equal(counts.length,42);
+ for(let p=0;p<42;p++)counts[p].forEach((n,j)=>{
   const b=j+2;
-  assert.doesNotThrow(()=>D.normalize({start:'2026-01-01',planV2:p<14?'2199-01-01':'2026-01-01',days:{'2026-01-01':{entries:{[`${p}:${b}:${n-1}`]:{done:true}}}},swaps:{},targets:{},bench:[]}),`${p}:${b}:${n-1}`);
-  assert.throws(()=>D.normalize({start:'2026-01-01',planV2:p<14?'2199-01-01':'2026-01-01',days:{'2026-01-01':{entries:{[`${p}:${b}:${n}`]:{done:true}}}},swaps:{},targets:{},bench:[]}),`${p}:${b}:${n} is past the end`);
+  assert.doesNotThrow(()=>D.normalize({start:'2026-01-01',planV2:p<14?'2199-01-01':'2026-01-01',planV3:p<28?'2199-01-01':'2026-01-01',days:{'2026-01-01':{entries:{[`${p}:${b}:${n-1}`]:{done:true}}}},swaps:{},targets:{},bench:[]}),`${p}:${b}:${n-1}`);
+  assert.throws(()=>D.normalize({start:'2026-01-01',planV2:p<14?'2199-01-01':'2026-01-01',planV3:p<28?'2199-01-01':'2026-01-01',days:{'2026-01-01':{entries:{[`${p}:${b}:${n}`]:{done:true}}}},swaps:{},targets:{},bench:[]}),`${p}:${b}:${n} is past the end`);
  });
 });
 
@@ -69,7 +69,7 @@ test('plyometric drills follow the stage, and a logged drill keeps the name it w
  const h=harness();h.run("S.impact=true;selected=plus(S.start,1);go('today')");
  assert.match(h.html(),/Snap-down to stick/);assert.match(h.html(),/Stage 1 of 4: Landing mechanics/);
  h.run("toggleDone(3,0)");
- const day=h.run('selected'),e=h.stored().days[day].entries['15:3:0'];
+ const day=h.run('selected'),e=h.stored().days[day].entries['29:3:0'];
  assert.deepEqual(e,{as:'Snap-down to stick',done:true});
  h.run("actions.plyoStage({v:'2'})");assert.equal(h.stored().plyoStage,2);
  h.run("go('today')");assert.match(h.html(),/Snap-down to stick/,'the logged day keeps its drill');
@@ -96,7 +96,7 @@ test('a journal from before the tennis plan keeps every logged day on the first 
  },swaps:{'2026-01-05':6,'2026-01-20':3,'2026-01-21':4},targets:{'0:2:0':'3 × 5','1:2:0':'20 reps'},bench:[],unit:'lb',impact:true,runLevel:0};
  const s=D.normalize(old);
  assert.equal(s.planV2,'2026-01-09','the day after the last log');
- assert.deepEqual(s.swaps,{'2026-01-05':6,'2026-01-20':17,'2026-01-21':18},'later swaps move to the same day of the new plan');
+ assert.deepEqual(s.swaps,{'2026-01-05':6,'2026-01-20':31,'2026-01-21':32},'later swaps move to the same day of the newest plan');
  assert.equal(s.plyoStage,0);
  assert.deepEqual(D.normalize(s),s,'migrates once');
  assert.deepEqual(D.parseBackup(D.backup(s)),s);
@@ -104,22 +104,22 @@ test('a journal from before the tennis plan keeps every logged day on the first 
  assert.equal(h.run("session('2026-01-02')[2].title"),'Conditioning circuit A');
  assert.equal(h.run("dayState('2026-01-02').reqDone"),1);
  assert.equal(h.run("session('2026-01-09')[0]"),'Athletic B','day 9 of the cycle, on the new plan');
- assert.equal(h.run("idx('2026-01-09')"),22);
+ assert.equal(h.run("idx('2026-01-09')"),36);
  assert.equal(h.run("session('2026-01-09')[2].title"),'Athletic conditioning B');
  // History and suggestions follow the exercise across plans.
  h.run("selected='2026-01-22';openEx='2:0';go('today')");
  assert.equal(h.run("item(selected,2,0).name"),'Trap-bar deadlift');assert.match(h.html(),/Last time/);
  // A custom target carries over to the same lift in the same slot; a slot that changed doesn't inherit one.
- assert.equal(h.run("tgt('14:2:0')"),'3 × 5');
- assert.equal(h.run("tgt('15:2:0')"),undefined);
- h.run("selected='2026-01-15';actions.resetTarget({key:'14:2:0'})");assert.equal(h.run("tgt('14:2:0')"),'3 × 6–8');
+ assert.equal(h.run("tgt('28:2:0')"),'3 × 5');
+ assert.equal(h.run("tgt('29:2:0')"),undefined);
+ h.run("selected='2026-01-15';actions.resetTarget({key:'28:2:0'})");assert.equal(h.run("tgt('28:2:0')"),'3 × 6–8');
  assert.equal(h.stored().targets['0:2:0'],'3 × 5','the first plan keeps its own');
 });
 
-test('a fresh journal starts on the tennis plan, and the start date moves the switch with it',()=>{
+test('a fresh journal starts on the newest plan, and the start date moves the switch with it',()=>{
  const s=D.empty('2026-05-04');assert.equal(s.planV2,'2026-05-04');
  assert.deepEqual(D.normalize({start:'2026-05-04',days:{},swaps:{},targets:{},bench:[]}).planV2,'2026-05-04');
- const h=harness();h.run("changeStart('2026-02-02')");assert.equal(h.stored().planV2,'2026-02-02');assert.equal(h.run("idx('2026-02-02')"),14);
+ const h=harness();h.run("changeStart('2026-02-02')");assert.equal(h.stored().planV2,'2026-02-02');assert.equal(h.stored().planV3,'2026-02-02');assert.equal(h.run("idx('2026-02-02')"),28);
 });
 
 test('entries, swaps and dates that disagree about the plan are rejected',()=>{
@@ -134,9 +134,9 @@ test('entries, swaps and dates that disagree about the plan are rejected',()=>{
 });
 
 test('days on either side of the switch cannot be swapped',()=>{
- const h=harness();h.run("S.planV2=plus(S.start,3)");
+ const h=harness();h.run("S.planV2=S.planV3=plus(S.start,3)");
  assert.equal(h.run("swap(plus(S.start,2),plus(S.start,4))"),false);assert.match(h.toast(),/either side of the plan change/);
- assert.equal(h.run("swap(plus(S.start,4),plus(S.start,5))"),true);assert.equal(h.run("idx(plus(S.start,4))"),19);
+ assert.equal(h.run("swap(plus(S.start,4),plus(S.start,5))"),true);assert.equal(h.run("idx(plus(S.start,4))"),33);
 });
 
 test('Progress counts next mornings and the Plan tab sets the plyometric stage',()=>{

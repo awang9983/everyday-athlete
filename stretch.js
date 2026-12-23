@@ -61,6 +61,7 @@ globalThis.AthleteStretch = (() => {
     'Bird dog': ['core','back'],
     'Stationary bike': ['quads','hips'],
     'Easy aerobic session': ['quads','calves','hips'],
+    'Easy walk': ['calves','hips'],
     'Bike intervals': ['quads','hips'],
     'Knee-to-wall mobility': ['calves'],
     'Rotational medicine ball throw': ['tspine','hips','core'],

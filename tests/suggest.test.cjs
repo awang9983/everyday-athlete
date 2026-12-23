@@ -53,12 +53,12 @@ function harness(){
 test('each set keeps its own weight and reps, and survives validation',()=>{
  const h=harness();
  h.run("selected=S.start;typed.set({b:'2',i:'0',s:'0',k:'load'},'135');typed.set({b:'2',i:'0',s:'1',k:'load'},'145');typed.set({b:'2',i:'0',s:'2',k:'reps'},'6');actions.effort({b:'2',i:'0',v:'7'})");
- const saved=h.stored(),e=saved.days[saved.start].entries['14:2:0'];
+ const saved=h.stored(),e=saved.days[saved.start].entries['28:2:0'];
  assert.deepEqual(e.sets,[{load:'135'},{load:'145'},{reps:'6'}]);
  assert.equal(e.load,'145','heaviest set feeds the lift trend');
  assert.deepEqual(D.normalize(saved),saved);
  h.run("actions.setCount({b:'2',i:'0',n:'1'});actions.repStep({b:'2',i:'0',n:'1'})");
- const after=h.stored().days[saved.start].entries['14:2:0'];
+ const after=h.stored().days[saved.start].entries['28:2:0'];
  assert.equal(after.sets.length,4);assert.equal(after.reps,'7');
 });
 test('next session suggests per-set weights, fills them on request and lets them be changed',()=>{
@@ -68,7 +68,7 @@ test('next session suggests per-set weights, fills them on request and lets them
  assert.match(h.html(),/placeholder="140"/);
  assert.match(h.html(),/Suggested from .*Effort 7 left room to spare/);
  h.run("actions.fillSuggested({b:'2',i:'0'});actions.step({b:'2',i:'0',s:'2',n:'-1'})");
- const day=h.stored().days[h.run('plus(S.start,14)')].entries['14:2:0'];
+ const day=h.stored().days[h.run('plus(S.start,14)')].entries['28:2:0'];
  assert.deepEqual(day.sets.map(x=>x.load),['140','140','140']);
  assert.match(h.html(),/3 × 6 at 140 lb/);
 });
@@ -76,7 +76,7 @@ test('a weight step on an empty set starts from the suggestion',()=>{
  const h=harness();
  h.run("selected=S.start;typed.set({b:'2',i:'0',s:'0',k:'load'},'100');actions.effort({b:'2',i:'0',v:'8'})");
  h.run("selected=plus(S.start,14);actions.step({b:'2',i:'0',s:'1',n:'1'})");
- assert.equal(h.stored().days[h.run('plus(S.start,14)')].entries['14:2:0'].sets[1].load,'100');
+ assert.equal(h.stored().days[h.run('plus(S.start,14)')].entries['28:2:0'].sets[1].load,'100');
 });
 test('malformed sets are rejected on import',()=>{
  const base=()=>({start:'2026-01-01',days:{'2026-01-01':{entries:{'0:2:0':{sets:[{load:'1'}]}}}},swaps:{},targets:{},bench:[]});

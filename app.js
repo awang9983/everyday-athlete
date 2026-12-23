@@ -68,9 +68,42 @@ const PLAN_V2=[
  ['Aerobic','Aerobic endurance',block('Aerobic endurance',cardio(35)),block('Lower-leg resilience',E.resilience,{optional:true})],
  ['Rest','Rest day']
 ];
-// Plan days 0–13 are the first plan, 14–27 the tennis plan. Entry keys carry the day, so each log keeps its plan.
-const V2=14;
-const plan=[...PLAN_V1,...PLAN_V2];
+/* The conditioning plan, for fitness and fat loss on a calorie deficit: six exercises on a lifting day to hold on to
+   muscle, then cardio that counts as main work instead of an extra. Full days hinge with kettlebell swings in place
+   of single-leg Romanian deadlifts. Items are picked by name from the plans above, so history follows them. */
+const pick=(list,...names)=>names.map(n=>list.find(e=>e.name===n));
+const steady=(n,tip='Bike, elliptical, rower or incline walk. You should be able to talk in sentences. Add 5 min when it feels easy two weeks running.')=>[ex('Easy aerobic session',`${n} min · conversational effort`,'cardio',tip)];
+const C={
+ lowerA:pick(X.lowerA,'Barbell squat','Romanian deadlift','Bulgarian split squat','Standing calf raise','Hamstring slider curl','Copenhagen plank'),
+ upperA:pick(X.upperA,'Barbell bench press','Pull-up / assisted pull-up','Dumbbell shoulder press','Dumbbell row','Face pull','Wrist curl and reverse wrist curl'),
+ full:[...pick(E.full,'Goblet squat','Dumbbell bench press'),ex('Kettlebell swing','3 × 15','load','Hinge, snap the hips; the bell floats to chest height. Both feet planted.'),...pick(E.full,'Seated cable row','Suitcase carry','Hanging knee raise')],
+ lowerB:pick(X.lowerB,'Trap-bar deadlift','Reverse lunge','Hip thrust','Lateral lunge','Bent-knee calf raise','Hamstring slider curl'),
+ upperB:pick(X.upperB,'Incline dumbbell press','Chin-up / lat pulldown','Single-arm cable row','Landmine press','Cable external rotation','Eccentric wrist extension'),
+ circuit:pick(E.circuitB,'Kettlebell deadlift','Push-up','Step-up','Mountain climber','Farmer carry','Stationary bike'),
+ athleticB:[...X.athleticB.slice(0,4),...steady(25)],
+ resilience:[...E.resilience.filter(e=>e.name!=='Single-leg balance'),...pick(X.full,'Single-leg balance reach')]
+};
+const walk=()=>block('Easy walk',[ex('Easy walk','30 min · relaxed','cardio','Outside or on a treadmill. It burns calories without costing recovery.')],{optional:true});
+const PLAN_V3=[
+ ['Lower A','Lower body & easy cardio',block('Lower-body strength A',C.lowerA),block('Easy cardio',steady(20))],
+ ['Athletic A','Court conditioning',block('Athletic conditioning A',X.athleticA),plyo()],
+ ['Upper A','Upper body & easy cardio',block('Upper-body strength A',C.upperA),block('Easy cardio',steady(20))],
+ ['Recovery','Recovery & mobility',block('Mobility',E.mobility,{mobility:true}),walk()],
+ ['Full body','Full body & intervals',block('Full-body strength',C.full),block('Cardio intervals',intervals,{hard:true})],
+ ['Aerobic','Aerobic endurance',block('Aerobic endurance',steady(40)),block('Lower-leg resilience',C.resilience,{optional:true})],
+ ['Rest','Rest day'],
+ ['Lower B','Lower body & easy cardio',block('Lower-body strength B',C.lowerB),block('Easy cardio',steady(20))],
+ ['Athletic B','Court conditioning',block('Athletic conditioning B',C.athleticB),plyo()],
+ ['Upper B','Upper body & circuit',block('Upper-body strength B',C.upperB),block('Conditioning circuit',C.circuit,{circuit:true})],
+ ['Recovery','Recovery & mobility',block('Mobility',E.mobility,{mobility:true}),walk()],
+ ['Full body','Full body & intervals',block('Full-body strength',C.full),block('Cardio intervals',intervals,{hard:true})],
+ ['Aerobic','Aerobic endurance',block('Aerobic endurance',steady(45)),block('Lower-leg resilience',C.resilience,{optional:true})],
+ ['Rest','Rest day']
+];
+// Plan days 0–13 are the first plan, 14–27 the tennis plan, 28–41 the conditioning plan. Entry keys carry the day,
+// so each log keeps its plan.
+const CYCLE=14;
+const plan=[...PLAN_V1,...PLAN_V2,...PLAN_V3];
 const tests=[['Plank','sec',120],['Wall sit','sec',120],['Strict push-ups','reps',40],['Strict pull-ups','reps',12],['Side plank','sec/side',60],['Single-leg calf raises','reps/leg',30],['Continuous easy cardio','min',60],['Single-leg balance','sec/leg',60],['Farmer carry','sec at 25% bodyweight per hand',60]];
 const runLevels=['1 min run / 2 min walk × 6','2 min run / 2 min walk × 6','3 min run / 1 min walk × 6','5 min run / 1 min walk × 5','10 min run / 1 min walk × 3','20–30 min easy continuous','40–60 min easy continuous'];
 
@@ -138,19 +171,22 @@ const BLANK=Object.freeze({entries:{},notes:'',sport:'',sportMin:'',sportEffort:
 const peek=(s=selected)=>S.days[s]??BLANK;
 function dayLog(s=selected){return S.days[s]??(S.days[s]={entries:{},notes:'',sport:'',sportMin:'',sportEffort:'',shin:'',knee:'',next:'',skipped:{},rounds:{}})}
 function tidy(s=selected){if(S.days[s]&&!AthleteData.hasLog(S.days[s]))delete S.days[s]}
-function baseIdx(s){return ((diff(s,S.start)%14)+14)%14+(s>=S.planV2?V2:0)}
+function baseIdx(s){return ((diff(s,S.start)%CYCLE)+CYCLE)%CYCLE+CYCLE*AthleteData.versionOn(S,s)}
 function idx(s){return S.swaps[s]??baseIdx(s)}
 function session(s){return plan[idx(s)]}
 function key(b,i){return `${idx(selected)}:${b}:${i}`}
-// A custom target for a slot. On the tennis plan, a target set for the same exercise in the same slot of
-// the first plan carries over until it is changed.
+// A custom target for a slot. One set for the same exercise in the same block of the same day of an earlier plan
+// carries over (newest plan first) until it is changed.
 function tgt(k){
   if(S.targets[k]!=null)return S.targets[k];
-  const [p,b,i]=k.split(':').map(Number);if(p<V2)return undefined;
-  const old=`${p-V2}:${b}:${i}`;
-  return S.targets[old]!=null&&plan[p-V2]?.[b]?.items?.[i]?.name===plan[p]?.[b]?.items?.[i]?.name?S.targets[old]:undefined;
+  const [p,b,i]=k.split(':').map(Number),name=plan[p]?.[b]?.items?.[i]?.name;
+  for(let q=p-CYCLE;name&&q>=0;q-=CYCLE){
+    const n=plan[q][b]?.items?.findIndex(e=>e.name===name)??-1,old=S.targets[`${q}:${b}:${n}`];
+    if(n>=0&&old!=null)return old;
+  }
+  return undefined;
 }
-// Back to the plan's target, also when a carried-over one from the first plan would show instead.
+// Back to the plan's target, also when a carried-over one from an earlier plan would show instead.
 function clearTarget(k,def){delete S.targets[k];if(tgt(k)!=null&&tgt(k)!==def)S.targets[k]=def}
 function getEntry(b,i){return peek().entries[key(b,i)]??{}}
 /* ---------- Exercise swaps: a logged entry keeps the name it was done as ---------- */
@@ -797,7 +833,7 @@ function swap(a,b){
   if(!a||!b||a===b)return false;
   try{AthleteData.date(a);AthleteData.date(b)}catch{toast('Choose a valid date');return false}
   if([S.days[a],S.days[b]].some(AthleteData.hasLog)){toast('Days with notes or logs stay put, to protect your history.');return false}
-  if((a<S.planV2)!==(b<S.planV2)){toast('Days on either side of the plan change can’t be swapped.');return false}
+  if(AthleteData.versionOn(S,a)!==AthleteData.versionOn(S,b)){toast('Days on either side of the plan change can’t be swapped.');return false}
   const before=[S.swaps[a],S.swaps[b]],x=idx(a),y=idx(b);
   const put=(s,v)=>{if(v==null||v===baseIdx(s))delete S.swaps[s];else S.swaps[s]=v};
   put(a,y);put(b,x);swapFrom=null;save();render();
@@ -878,7 +914,7 @@ function progressView(){
       return `<li><button type="button" class="hist" data-act="day" data-s="${d}" data-fid="hist:${d}"><span class="hist-top"><span class="hist-date">${esc(fmt(d))}</span><span class="hist-count">${c.total?`${c.done}/${c.total}`:''}</span></span><span class="hist-title">${esc(session(d)[1])}${l.sport?` <span class="hist-extra">+ ${esc(l.sport==='Both'?'tennis & pickleball':l.sport.toLowerCase())}${l.sportMin?` ${esc(l.sportMin)} min`:''}</span>`:''}</span>${l.notes?`<span class="hist-notes">${esc(l.notes)}</span>`:''}${flags.length?`<span class="hist-flags">${esc(flags.join(' · '))}</span>`:''}</button></li>`;
     }).join('')}</ul>`:'<p class="empty">Days you log will collect here, newest first.</p>'}
   </section>
-  <details class="fold"><summary>How to progress</summary><p>The goal is a well-conditioned, resilient body that moves well for tennis. Count it as progress when conditioning improves, movement looks cleaner, you tolerate more court time, and shoulders, elbows and knees feel normal the next morning, not only when weights go up. Change one thing at a time, and only when recovery is good.</p><ul class="plain"><li><strong>Plyometrics.</strong> Four stages: landing mechanics, low hops, lateral bounds to a stick, then repeated and reactive work. Move up after two sessions in a row with no shin or knee symptoms and a normal next morning. If symptoms rise, hold or go back a stage. Impact work pauses while symptoms are present.</li><li><strong>Tennis.</strong> A hard session on court replaces intervals or a hard circuit that week. Don’t stack hard court time, plyometrics and heavy lower-body work without a recovery day between. Missed days just continue the cycle; never catch up by doubling sessions.</li><li><strong>Strength.</strong> When every set reaches the top of the range twice with 2–3 reps in reserve, add 2.5–5% weight.</li><li><strong>Suggested weights.</strong> Each set starts from the same set last time. Effort 8 (about 2 reps left) holds the weight; each point easier adds about 2.5%, each point harder takes about 2.5% off. Each extra rep per set takes off about 2.5%, each rep fewer adds it. Timed carries move one step for an easy (6 or less) or very hard (9–10) effort. Rounded to 5 lb or 2.5 kg, and always yours to change.</li><li><strong>Endurance.</strong> Add 5–10 seconds or a few reps; later add a round.</li><li><strong>Easy cardio.</strong> Add about 5 minutes when it’s well tolerated; keep it conversational.</li><li><strong>Intervals.</strong> Add one round before pushing output.</li><li><strong>Power.</strong> Stop when quality drops; don’t chase exhaustion.</li></ul></details>`;
+  <details class="fold"><summary>How to progress</summary><p>The goal is better conditioning and steady fat loss, with a resilient body that moves well for tennis. Lifting holds on to muscle while you eat less; cardio builds the engine. Holding your weights steady while your bodyweight drops is a win. Count it as progress when conditioning improves, movement looks cleaner, you tolerate more court time, and shoulders, elbows and knees feel normal the next morning, not only when weights go up. Change one thing at a time, and only when recovery is good.</p><ul class="plain"><li><strong>Plyometrics.</strong> Four stages: landing mechanics, low hops, lateral bounds to a stick, then repeated and reactive work. Move up after two sessions in a row with no shin or knee symptoms and a normal next morning. If symptoms rise, hold or go back a stage. Impact work pauses while symptoms are present.</li><li><strong>Tennis.</strong> A hard session on court replaces intervals or a hard circuit that week. Don’t stack hard court time, plyometrics and heavy lower-body work without a recovery day between. Missed days just continue the cycle; never catch up by doubling sessions.</li><li><strong>Strength.</strong> When every set reaches the top of the range twice with 2–3 reps in reserve, add 2.5–5% weight.</li><li><strong>Suggested weights.</strong> Each set starts from the same set last time. Effort 8 (about 2 reps left) holds the weight; each point easier adds about 2.5%, each point harder takes about 2.5% off. Each extra rep per set takes off about 2.5%, each rep fewer adds it. Timed carries move one step for an easy (6 or less) or very hard (9–10) effort. Rounded to 5 lb or 2.5 kg, and always yours to change.</li><li><strong>Endurance.</strong> Add 5–10 seconds or a few reps; later add a round.</li><li><strong>Easy cardio.</strong> Add about 5 minutes when it’s well tolerated; keep it conversational.</li><li><strong>Intervals.</strong> Add one round before pushing output.</li><li><strong>Power.</strong> Stop when quality drops; don’t chase exhaustion.</li></ul></details>`;
 }
 // Success on the tennis plan is how joints answer the next morning, not only heavier lifts.
 function jointsView(now){
@@ -923,7 +959,7 @@ function settingsView(){
     <div class="setrow stack"><label for="startDate"><span>Cycle start</span><small>${locked?'Fixed once you’ve logged training, so history stays lined up. Swap days in Plan instead.':'Day 1 of your first 14-day cycle.'}</small></label><input id="startDate" type="date" min="1900-01-01" max="2199-12-31" value="${esc(S.start)}" ${locked?'disabled':''} data-change="start" data-fid="start"></div>
     <div class="setrow"><span class="setlabel"><span>Weight units</span><small>Past entries are converted for display; what you typed is kept.</small></span>${seg('unit','unit',[['lb'],['kg']],S.unit,'Weight units')}</div>
     <div class="setrow"><label for="impact"><span>Impact drills</span><small>Jumps and bounds. Keep off while symptoms are present, and follow your clinician’s guidance before returning to impact.</small></label><button type="button" id="impact" class="switch" role="switch" aria-checked="${S.impact}" data-act="impact" data-fid="impact"><span></span></button></div>
-    <p class="quiet">Defaults: strength at 2–3 reps in reserve, easy cardio at 3–4 out of 10, circuits at 2 rounds. Optional sessions really are optional.</p>
+    <p class="quiet">Defaults: strength at 2–3 reps in reserve, easy cardio at 3–4 out of 10, circuits at 2 rounds. Optional sessions really are optional. Short on time? Keep the lifts and do 10 minutes of the cardio.</p>
   </section>
   <section class="block">
     <div class="block-head"><div><h2>Nutrition targets</h2><p class="kind">Daily ranges for Today and Progress. Protein counts as hit from the low end.</p></div></div>
@@ -954,7 +990,7 @@ function changeStart(v){
   if(!v)return;
   try{AthleteData.date(v)}catch{toast('Choose a valid date');render();return}
   if(Object.values(S.days).some(AthleteData.hasLog)){toast('Start date is fixed once training is logged. Swap days in Plan instead.');render();return}
-  S.start=v;S.planV2=v;S.swaps={};save();render();
+  S.start=v;S.planV2=v;S.planV3=v;S.swaps={};save();render();
 }
 function downloadFile(content,name) {
   const blob=new Blob([content],{type:'application/json'});
