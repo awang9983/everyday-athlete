@@ -11,7 +11,7 @@ function harness(){
  return {run:code=>vm.runInContext(code,ctx),stored:()=>JSON.parse(stored),html:()=>node('#app').innerHTML};
 }
 // The first plan (days logged before the tennis plan) keeps its Lower B power block, shown first.
-const V1="S.planV2='2199-01-01';";
+const V1="S.planV2=S.planV3='2199-01-01';";
 test('the power block shows before the lifting it warms up for, on Today and in Plan',()=>{
  const h=harness();h.run(V1+"S.impact=true;selected=plus(S.start,7);go('today')");
  const html=h.html(),power=html.indexOf('Explosiveness'),lift=html.indexOf('Lower-body strength B');
@@ -29,7 +29,7 @@ test('days without a first block keep the plan order',()=>{
  assert.deepEqual(JSON.parse(h.run("JSON.stringify(shown(session(S.start)).map(x=>x.n))")),[2,3]);
 });
 test('on the tennis plan, the power primer and plyometrics come before the work they prepare for',()=>{
- const h=harness();h.run("S.impact=true;selected=plus(S.start,7);go('today')");
+ const h=harness();h.run("S.planV3='2199-01-01';S.impact=true;selected=plus(S.start,7);go('today')");
  let html=h.html();assert.ok(html.indexOf('Power primer')>0&&html.indexOf('Power primer')<html.indexOf('Lower-body strength B'));
  h.run("selected=plus(S.start,1);go('today')");html=h.html();
  assert.ok(html.indexOf('<h2>Plyometrics</h2>')>0&&html.indexOf('<h2>Plyometrics</h2>')<html.indexOf('Athletic conditioning A'));

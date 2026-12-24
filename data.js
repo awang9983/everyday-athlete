@@ -30,10 +30,14 @@ globalThis.AthleteData = (() => {
     if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== s || s < '1900-01-01' || s > '2199-12-31') fail();
     return s;
   };
-  // Items per block for each plan day: 0–13 the first plan, 14–27 the tennis plan (app.js PLAN_V1, PLAN_V2).
+  // Items per block for each plan day: 0–13 the first plan, 14–27 the tennis plan,
+  // 28–41 the conditioning plan (app.js PLAN_V1, PLAN_V2, PLAN_V3).
   const lengths = [[6,1],[8,3],[6,1],[5],[6,1],[1,5],[],[6,5],[1,3],[6,8],[5],[6,1],[1,5],[],
-                   [8,1],[5,2],[8,1],[5],[8,1],[1,5],[],[8,3],[5,2],[8,8],[5],[8,1],[1,5],[]];
-  const V2 = 14;
+                   [8,1],[5,2],[8,1],[5],[8,1],[1,5],[],[8,3],[5,2],[8,8],[5],[8,1],[1,5],[],
+                   [6,1],[5,2],[6,1],[5,1],[6,1],[1,5],[],[6,1],[5,2],[6,6],[5,1],[6,1],[1,5],[]];
+  const CYCLE = 14;
+  // Which plan a date is on: 0 the first, 1 the tennis plan, 2 the conditioning plan.
+  const versionOn = (s, d) => d >= s.planV3 ? 2 : d >= s.planV2 ? 1 : 0;
   const entryKey = k => {
     if (!/^\d{1,2}:[23]:[0-7]$/.test(k)) fail();
     const [p,b,i] = k.split(':').map(Number);
@@ -44,7 +48,7 @@ globalThis.AthleteData = (() => {
   // Kept in step with nutrition.js (DEFAULTS and LIMITS); a test checks they match.
   const FOOD_DEFAULTS = Object.freeze({proteinMin: 160, proteinMax: 170, kcalMin: 1800, kcalMax: 2100});
   const FOOD_LIMITS = Object.freeze({protein: 1000, kcal: 20000});
-  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}, planV2: date(start), plyoStage: 0, kitchen: emptyKitchen(), active: {}, meals: {}});
+  const empty = start => ({start: date(start), days: {}, swaps: {}, subs: {}, targets: {}, bench: [], impact: false, runLevel: 0, unit: 'lb', food: {}, foodTargets: {...FOOD_DEFAULTS}, planV2: date(start), planV3: date(start), plyoStage: 0, kitchen: emptyKitchen(), active: {}, meals: {}});
   // The Kitchen: this week's menu picks, last week's (so Choose for me can rotate), and the
   // grocery items and prep steps ticked off. Recipe ids are kept as plain short text: an id the
   // menu no longer has is simply ignored where it is shown.
@@ -136,19 +140,25 @@ globalThis.AthleteData = (() => {
       for (const [k,v] of Object.entries(object(l.rounds ?? {}))) { if (!['2','3'].includes(k)) fail(); day.rounds[k] = integer(Number(v),1,4); }
       out.days[d] = day;
     }
-    // The tennis plan starts on planV2. Journals from before it switch the day after their last log, so
-    // every logged day keeps the plan it was done on; their later day swaps move to the matching new day.
+    // The tennis plan starts on planV2 and the conditioning plan on planV3. A journal from before either one
+    // switches the day after its last log, so every logged day keeps the plan it was done on; later day swaps
+    // move to the matching new day.
     const logged = Object.keys(out.days).filter(d => hasLog(out.days[d]) || Object.keys(out.days[d].entries).length).sort();
-    const migrating = !own(raw, 'planV2');
-    out.planV2 = migrating ? (logged.length ? next(logged.at(-1)) : out.start) : date(raw.planV2);
+    const upcoming = logged.length ? next(logged.at(-1)) : out.start;
+    const hadV2 = own(raw, 'planV2'), hadV3 = own(raw, 'planV3');
+    if (hadV3 && !hadV2) fail();
+    out.planV2 = hadV2 ? date(raw.planV2) : upcoming;
+    out.planV3 = hadV3 ? date(raw.planV3) : upcoming > out.planV2 ? upcoming : out.planV2;
+    if (out.planV3 < out.planV2) fail();
     out.plyoStage = integer(raw.plyoStage ?? 0, 0, 3);
     for (const [d, i] of Object.entries(object(raw.swaps))) {
-      const v = integer(i, 0, 27), late = date(d) >= out.planV2;
-      out.swaps[d] = migrating && late && v < V2 ? v + V2 : v;
-      if ((out.swaps[d] >= V2) !== late) fail();
+      const v = integer(i, 0, lengths.length - 1), now = versionOn(out, date(d));
+      const was = hadV3 ? now : hadV2 && d >= out.planV2 ? 1 : 0;
+      if (Math.floor(v / CYCLE) !== was) fail();
+      out.swaps[d] = v % CYCLE + CYCLE * now;
     }
     for (const [d, l] of Object.entries(out.days)) for (const k of Object.keys(l.entries))
-      if ((Number(k.split(':')[0]) >= V2) !== (d >= out.planV2)) fail();
+      if (Math.floor(Number(k.split(':')[0]) / CYCLE) !== versionOn(out, d)) fail();
     // Exercise swaps that hold from now on: planned name → the name done in its place.
     for (const [k, v] of Object.entries(object(raw.subs ?? {}))) out.subs[text(k, 100)] = text(v, 100);
     for (const [k, v] of Object.entries(object(raw.targets))) out.targets[entryKey(k)] = text(v,1000);
@@ -188,6 +198,6 @@ globalThis.AthleteData = (() => {
     const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1);
     return d.toISOString().slice(0, 10);
   }
-  return {MAX_BYTES,FOOD_DEFAULTS,FOOD_LIMITS,empty,normalize,parseBackup,backup,loadInUnit,hasLog,date};
+  return {MAX_BYTES,FOOD_DEFAULTS,FOOD_LIMITS,empty,normalize,parseBackup,backup,loadInUnit,hasLog,date,versionOn};
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.AthleteData;
